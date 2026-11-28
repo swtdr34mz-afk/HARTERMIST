@@ -1396,8 +1396,9 @@ void Panel::paintPrint(juce::Graphics &g)
 void Panel::paint(juce::Graphics &g)
 {
     using namespace juce;
-    float sc = g.getInternalContext().getPhysicalPixelScaleFactor();
-    if (std::fabs(sc - backgroundScale) > 0.01f || background.isNull()) {
+    /* (under the section zoom: the picture at most about 16 megapixels; the controls on it stay sharp) */
+    float sc = sharp.fullCapped(g.getInternalContext().getPhysicalPixelScaleFactor(), (float)W, (float)H, 16.0f);
+    if (sharp.remake(background, backgroundScale, sc)) {
         backgroundScale = sc;
         const auto T = AffineTransform::scale(sc);
         const Rectangle<float> all(0.0f, 0.0f, (float)W, (float)H);
@@ -1461,6 +1462,7 @@ HartermistEditor::HartermistEditor(HartermistProcessor &p) : AudioProcessorEdito
 {
     addAndMakeVisible(panel);
     panel.setBounds(0, 0, HartermistPanel::W, HartermistPanel::H);
+    zoom.setSections(panel.zoomSections());   /* (the section zoom: a click on a section's name) */
     const double W = HartermistPanel::W, H = HartermistPanel::H;
     auto area = juce::Rectangle<int>(0, 0, 1920, 1080);
     if (auto *d = juce::Desktop::getInstance().getDisplays().getPrimaryDisplay())
@@ -1483,10 +1485,29 @@ HartermistEditor::HartermistEditor(HartermistProcessor &p) : AudioProcessorEdito
 void HartermistEditor::resized()
 {
     float s = (float)getWidth() / (float)HartermistPanel::W;
-    panel.setTransform(juce::AffineTransform::scale(s));
+    zoom.resized();                          /* (the panel\'s scale, or the zoomed section\'s) */
     if (!sized)
         return;
     proc.uiScale = s;
     proc.uiScaleSet = true;
     winsize::remember("HARTERMIST", (double)s);
+}
+
+/* the section zoom's sections: each frame and its name, as the panel's picture draws them */
+std::vector<szoom::Section> HartermistPanel::zoomSections()
+{
+    /* the frames (paintPrint) and their names (drawn centred, 17 high) */
+    struct S {
+        float x0, y0, x1, y1;
+        const char *t;
+        float tx, ty;
+    };
+    const S secs[] = {{18, 60, 335, 770, "LFO 1", 97, 84},   {18, 60, 335, 770, "LFO 2", 245, 84}, {345, 60, 727, 770, "VCO", 535, 84},
+                      {738, 60, 1045, 770, "VCF", 900, 84},  {1055, 405, 1350, 770, "ENV", 1180, 430}};
+    std::vector<szoom::Section> v;
+    for (auto &s : secs) {
+        float w = technoWidth(s.t, 17.0f);
+        v.push_back({{s.x0, s.y0, s.x1 - s.x0, s.y1 - s.y0}, {s.tx - w * 0.5f - 4.0f, s.ty - 12.0f, w + 8.0f + 16.0f, 24.0f}});
+    }
+    return v;
 }

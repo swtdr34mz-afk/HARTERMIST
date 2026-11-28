@@ -14,6 +14,7 @@
 #pragma once
 #include "PluginProcessor.h"
 #include "ui/Look.h"
+#include "SectionZoom.h"
 
 class HartermistPanel : public juce::Component, private juce::Timer
 {
@@ -24,6 +25,8 @@ public:
     void paint(juce::Graphics &) override;
 
     HartermistProcessor &proc;
+    szoom::Sharp sharp;                      /* (the section zoom: the shown section drawn sharp) */
+    std::vector<szoom::Section> zoomSections();
 
     /* what the screen shows */
     int shownParam = -1;                        /* a control in hand (-1: none; -2 MASTER) */
@@ -79,5 +82,6 @@ private:
     HartermistProcessor &proc;
     juce::SharedResourcePointer<hmui::UiResources> resources;
     HartermistPanel panel;
+    szoom::Driver zoom{*this, panel, (float)HartermistPanel::W, (float)HartermistPanel::H, hmui::col::red, hmui::col::legend, &panel.sharp};   /* (the section zoom) */
     JUCE_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR(HartermistEditor)
 };

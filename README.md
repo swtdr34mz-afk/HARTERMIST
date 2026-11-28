@@ -96,6 +96,8 @@ xattr -cr ~/Library/Audio/Plug-Ins/VST3/HARTERMIST.vst3 ~/Library/Audio/Plug-Ins
 - The voices at 4x the rate (HIGH) or 2x (ECO).
 - 38 programs of its own in bank A; your own after them (SAVE).
 
+**Section zoom:** click a section's name (VCO or VCF) and that section fills the window, sharp and fully playable. The X, ESC, a click beside it or on its name again brings the whole panel back.
+
 ## Building
 
 ```
