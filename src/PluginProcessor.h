@@ -78,6 +78,19 @@ public:
     std::vector<hm::Program> userPrograms;
     static juce::File programFolder();
     void loadUserPrograms();
+    /* the folder read again (after an import): the sound playing keeps its number */
+    void rescanUser()
+    {
+        auto cur = getProgramName(program);
+        loadUserPrograms();
+        if (getProgramName(program) != cur)
+            for (int i = programCount(); --i >= 0;)
+                if (getProgramName(i) == cur) {
+                    program = i;
+                    break;
+                }
+        updateHostDisplay(ChangeDetails().withProgramChanged(true));
+    }
     int writeProgram(const juce::String &name);
     void initialize();                           /* MENU > INITIALIZE */
 
