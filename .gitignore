@@ -3,3 +3,4 @@ build-*/
 mpc/build/
 *.wav
 .DS_Store
+*.pkg
