@@ -25,6 +25,7 @@ public:
     void paint(juce::Graphics &) override;
 
     HartermistProcessor &proc;
+    std::unique_ptr<juce::Component> phone;
     szoom::Sharp sharp;                      /* (the section zoom: the shown section drawn sharp) */
     std::vector<szoom::Section> zoomSections();
 

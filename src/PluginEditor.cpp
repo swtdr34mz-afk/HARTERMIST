@@ -702,6 +702,10 @@ Panel::HartermistPanel(HartermistProcessor &p) : proc(p)
     setOpaque(true);
     setLookAndFeel(&look);
     build();
+    /* PHONE: the phone remote's QR code, beside the last-touched box under the name */
+    phone = proc.remote.makeButton(juce::Colour(0xffe6e6e2), juce::Colour(0xff121212), swtd::remote::Remote::Style::flat);
+    phone->setBounds(1074, 190, 90, 24);
+    addAndMakeVisible(*phone);
     startTimerHz(30);
 }
 Panel::~HartermistPanel()
