@@ -273,6 +273,9 @@ private:
     float angleOff, paint_;
     float shown = -1.0f, shownAmt = 0.0f, startY = 0.0f, acc = 0.0f, turns = 0.6f, bodyScale = 0.0f;
     juce::Image body;
+public:
+    /* the tooltip's parameter (SwtdHelp.h): as the host's right-click menu has it */
+    swtd::Found tip() { swtd::Found f; f.param = paramOf(mv.panel.proc, mv.which()); return f; }
 };
 
 /* ------------------------------------------------------------------------------ a slider --- */
@@ -361,6 +364,9 @@ private:
 
 public:
     float top0 = 0.0f;                           /* (the component's top in panel units) */
+public:
+    /* the tooltip's parameter (SwtdHelp.h): as the host's right-click menu has it */
+    swtd::Found tip() { swtd::Found f; f.param = paramOf(mv.panel.proc, mv.which()); return f; }
 };
 
 /* ------------------------------------------------------------------------------ a button --- */
@@ -438,6 +444,9 @@ private:
     float shown = -1.0f;
     bool down = false, longDone = false;
     double downAt = 0.0;
+public:
+    /* the tooltip's parameter (SwtdHelp.h): as the host's right-click menu has it */
+    swtd::Found tip() { swtd::Found f; f.param = param; return f; }
 };
 
 /* ------------------------------------------------------------------------------ the screen --- */
@@ -1484,10 +1493,19 @@ HartermistEditor::HartermistEditor(HartermistProcessor &p) : AudioProcessorEdito
     s = juce::jlimit(0.35, fit, s);
     sized = true;
     setSize((int)std::lround(W * s), (int)std::lround(H * s));
+    addAndMakeVisible(help);
+    help.place(0.64f, 0.03f, 0.012f);
+    tips.setFinder([this](juce::Component &c, juce::Point<int> pt) -> swtd::Found {
+        juce::ignoreUnused(c, pt);
+        swtd::Found f;
+        if (auto *k = dynamic_cast<Knob *>(&c)) f = k->tip(); else if (auto *k = dynamic_cast<Fader *>(&c)) f = k->tip(); else if (auto *k = dynamic_cast<Btn *>(&c)) f = k->tip();
+        return f;
+    });
 }
 
 void HartermistEditor::resized()
 {
+    help.place(0.64f, 0.03f, 0.012f);
     float s = (float)getWidth() / (float)HartermistPanel::W;
     zoom.resized();                          /* (the panel\'s scale, or the zoomed section\'s) */
     if (!sized)
