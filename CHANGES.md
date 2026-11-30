@@ -6,6 +6,7 @@ downloads are built into it, and the website and the Discord post follow.
 
 ## 1.3.0
 New: PHONE REMOTE. Click PHONE under the name, switch it on and scan the QR code with your phone (same Wi-Fi). The phone gets the filters, both envelopes, the oscillator and the LFOs, Arp / Seq / Legato, glide, PANIC and the programs - nothing to install. Windows may ask once about network access: allow it for private networks.
+New: your own phone page: tap EDIT on the phone to choose what is on it - hide controls, add any other control of the plugin, move and rename them, pick knob, fader or list and make your own tabs. Saved on this computer; DEFAULT brings the original page back.
 
 ## 1.2.1
 <!-- no-announce -->
