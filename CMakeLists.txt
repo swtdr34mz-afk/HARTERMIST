@@ -69,7 +69,7 @@ juce_add_binary_data(HartermistData SOURCES
     res/swtdr34mz-tag.png)
 
 set(HARTERMIST_SOURCES
-    src/PluginProcessor.cpp
+    swtd-remote/SwtdRemote.cpp src/PluginProcessor.cpp
     src/PluginEditor.cpp
     src/ui/Look.cpp
     src/ui/Render.cpp
@@ -78,7 +78,7 @@ set(HARTERMIST_SOURCES
     dsp/Params.cpp
     dsp/Presets.cpp)
 target_sources(Hartermist PRIVATE ${HARTERMIST_SOURCES})
-target_include_directories(Hartermist PRIVATE dsp src)
+target_include_directories(Hartermist PRIVATE dsp src swtd-remote)
 
 target_compile_definitions(Hartermist PUBLIC
     JUCE_WEB_BROWSER=0
@@ -99,7 +99,7 @@ option(HARTERMIST_SNAPSHOT "build HartermistShot, the editor's picture" OFF)
 if(HARTERMIST_SNAPSHOT)
     juce_add_console_app(HartermistShot PRODUCT_NAME "HartermistShot")
     target_sources(HartermistShot PRIVATE tools/snapshot.cpp ${HARTERMIST_SOURCES})
-    target_include_directories(HartermistShot PRIVATE dsp src)
+    target_include_directories(HartermistShot PRIVATE dsp src swtd-remote)
     target_compile_definitions(HartermistShot PRIVATE JUCE_WEB_BROWSER=0 JUCE_USE_CURL=0 JUCE_STANDALONE_APPLICATION=1
         JucePlugin_Build_Standalone=0 JUCE_ALSA=0 JUCE_JACK=0)
     target_link_libraries(HartermistShot PRIVATE HartermistData juce::juce_audio_utils juce::juce_recommended_config_flags)

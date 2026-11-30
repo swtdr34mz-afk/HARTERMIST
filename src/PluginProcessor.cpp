@@ -44,7 +44,36 @@ HartermistProcessor::HartermistProcessor()
     loadUserPrograms();
     live = factory(0);
     applyProgram(factory(0), true);
+    setupRemote();
 }
+
+/* the phone remote: the filters, the envelopes, the oscillators and LFOs, arp / seq, PANIC and the programs (< >) */
+void HartermistProcessor::setupRemote()
+{
+    using K = swtd::remote::Kind;
+    for (auto [id, label] : {std::pair{"cut", "Cutoff"}, {"res", "Resonance"}, {"f_env", "EG Amount"}, {"ffm", "FFM"},
+                             {"hp_cut", "HPF"}, {"hp_res", "HPF Reso"}})
+        remote.addParam(id, label, "FILTER");
+    for (auto [id, label] : {std::pair{"fe_a", "F Attack"}, {"fe_d", "F Decay"}, {"fe_s", "F Sustain"}, {"fe_r", "F Release"},
+                             {"ae_a", "A Attack"}, {"ae_d", "A Decay"}, {"ae_s", "A Sustain"}, {"ae_r", "A Release"}})
+        remote.addParam(id, label, "ENVELOPES");
+    for (auto [id, label] : {std::pair{"wave", "Wave"}, {"pw", "Pulse Width"}, {"dtn", "Detune"}, {"fm", "VCO FM"},
+                             {"l1_rate", "LFO 1 Rate"}, {"l1_vcf", "LFO 1 > VCF"}, {"l2_rate", "LFO 2 Rate"}, {"spread", "Spread"}})
+        remote.addParam(id, label, "OSC / LFO");
+    remote.addParam("arp_on", "Arp", "PERFORM", K::toggle);
+    remote.addParam("seq_on", "Seq", "PERFORM", K::toggle);
+    remote.addParam("legato", "Legato", "PERFORM", K::toggle);
+    remote.addParam("gld", "Glide", "PERFORM");
+    remote.addAction("panic", "Panic", "PERFORM", [this] { command(C_PANIC); }, K::pad);
+    remote.setPresetHooks([this](int d) {
+                              const int n = programCount();
+                              if (n > 0)
+                                  setCurrentProgram((juce::jlimit(0, n - 1, getCurrentProgram()) + d + n) % n);
+                          },
+                          [this] { return programName(); });
+    remote.start();
+}
+
 
 int HartermistProcessor::value(int p) const { return (int)std::lround(params[p]->convertFrom0to1(params[p]->getValue())); }
 void HartermistProcessor::setValue(int p, int v)
