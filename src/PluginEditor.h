@@ -12,6 +12,7 @@
  * The MOD MATRIX the Artemis' way: MENU > MOD MATRIX, a source; then each knob and slider moved sets that source's
  * amount on it (a blue arc shows it), until MENU again. */
 #pragma once
+#include "TipsText.h"
 #include "PluginProcessor.h"
 #include "ui/Look.h"
 #include "SectionZoom.h"
@@ -84,5 +85,8 @@ private:
     juce::SharedResourcePointer<hmui::UiResources> resources;
     HartermistPanel panel;
     szoom::Driver zoom{*this, panel, (float)HartermistPanel::W, (float)HartermistPanel::H, hmui::col::red, hmui::col::legend, &panel.sharp};   /* (the section zoom) */
+    /* tooltips (the control under the mouse: its name and the manual's line) and the ? button (SwtdHelp.h) */
+    swtd::Tips tips { this, "hartermist", kTips };
+    swtd::HelpButton help { "hartermist" };
     JUCE_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR(HartermistEditor)
 };

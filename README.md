@@ -51,6 +51,7 @@ xattr -cr ~/Library/Audio/Plug-Ins/VST3/HARTERMIST.vst3 ~/Library/Audio/Plug-Ins
 - Doppelklick auf einen Regler: Grundwert. Shift beim Ziehen: fein.
 - **Rechtsklick** auf einen Regler, Fader oder Knopf: das Menü der DAW für diesen Parameter (MIDI Learn, Automation …).
   Ein Rechtsklick verändert nie den Wert.
+- **Tooltips:** mit der Maus über einem Regler stehen bleiben: sein Name und eine Zeile, was er tut. Das **?** öffnet das Handbuch und schaltet die Tooltips aus und wieder an (für alle swtdr34mz-Plugins).
 
 ## What it has
 
