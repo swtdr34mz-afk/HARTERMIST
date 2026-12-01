@@ -4,6 +4,9 @@ The newest first. To release a new version: raise the number in VERSION and put 
 "## <the new number>". After the merge into main the release is made by itself (auto-release.yml), the
 downloads are built into it, and the website and the Discord post follow.
 
+## 1.6.1
+- Fix: the window no longer opens larger than your screen. A fresh install (or a size kept from a bigger screen) now opens at most about 86 % of the screen wide and 78 % high, so the title bar and the resize corner stay in reach - e.g. in Cubase. (Thanks jptoojptoo for the report!)
+
 ## 1.6.0
 - New look: a 90s car stereo. Matte black faceplate, chrome-lettered name, orange speed stripes on the section titles, chrome trim
 - A wide backlit LCD with 14-segment letters: the preset name big, place and tempo under it, ARP / SEQ / REC / PLAY icons and an eight-bar voice analyser; the effect pages' values in the same letters
