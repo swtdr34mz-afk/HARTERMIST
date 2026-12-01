@@ -89,6 +89,7 @@ private:
         bool on = false, gate = false, sus = false;
         int key = -1, note = -1, ch = 0, slot = -1;
         float vel = 0.0f, det = 0.0f;            /* its velocity, its place in a stack's detune (-1..1) */
+        float side = 0.0f;                       /* SPREAD: its side, -1 left .. +1 right (0: the middle) */
         float p = 60.0f, t = 60.0f, gr = 0.0f;   /* pitch now, where it glides, how fast (semitones a second) */
         float ph1 = 0.0f, ph2 = 0.0f, phs = 0.0f, o2 = 0.0f, syncCorr = 0.0f;
         float fe = 0.0f, ae = 0.0f;

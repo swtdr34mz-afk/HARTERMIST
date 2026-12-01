@@ -306,6 +306,14 @@ void Engine::key(int ch, int note, float vel, bool down)
     }
 }
 
+/* a stacked voice's side: left and right in turn, an odd stack's last one in the middle */
+static float stackSide(int j, int st)
+{
+    if (st <= 1 || ((st & 1) && j == st - 1))
+        return 0.0f;
+    return (j & 1) ? 1.0f : -1.0f;
+}
+
 void Engine::playNote(int k, int ch, int note, float vel, bool legato)
 {
     const int st = stackSize();
@@ -314,6 +322,7 @@ void Engine::playNote(int k, int ch, int note, float vel, bool legato)
         for (int j = 0; j < st; j++) {
             Voice &v = V[j];
             bool keep = legato && v.on && v.gate;
+            v.side = stackSide(j, st);
             startVoice(v, k, ch, note, vel, st > 1 ? DET8[j] : 0.0f, !keep);
         }
         return;
@@ -321,8 +330,19 @@ void Engine::playNote(int k, int ch, int note, float vel, bool legato)
     int slot = findSlot();
     if (slot < 0)
         return;
-    for (int j = 0; j < st; j++)
-        startVoice(V[slot * st + j], k, ch, note, vel, st == 2 ? DET2[j] : st == 3 ? DET3[j] : st == 4 ? DET4[j] : 0.0f, true);
+    /* SPREAD, one voice a note: from the centre out by how many notes already sound - a single note in the middle,
+     * the next ones right and left in turn (it used to follow the voice's number: the first voice left, a chord
+     * leaning left and wandering across as the voices rotated) */
+    int held = 0;
+    if (st == 1)
+        for (int i = 0; i < nVoices; i++)
+            if (i != slot && V[i].on && V[i].gate)
+                held++;
+    for (int j = 0; j < st; j++) {
+        Voice &v = V[slot * st + j];
+        v.side = st > 1 ? stackSide(j, st) : held == 0 ? 0.0f : (held & 1) ? 1.0f : -1.0f;
+        startVoice(v, k, ch, note, vel, st == 2 ? DET2[j] : st == 3 ? DET3[j] : st == 4 ? DET4[j] : 0.0f, true);
+    }
 }
 
 void Engine::stopNote(int k)
@@ -479,8 +499,10 @@ void Engine::monoUpdate(bool newKey)
     /* LEGATO: a key over a held one changes the pitch, the envelopes go on */
     bool retrig = !(P[P_LEGATO] && snd);
     anyHeld = snd;
-    for (int j = 0; j < st; j++)
+    for (int j = 0; j < st; j++) {
+        V[j].side = stackSide(j, st);
         startVoice(V[j], K_MONO, ch, note, vel, st > 1 ? DET8[j] : 0.0f, retrig);
+    }
 }
 
 void Engine::sustain(bool on)
@@ -986,8 +1008,9 @@ void Engine::voiceChunk(Voice &v, int idx, int os)
     const float wmax = 0.42f * fos, wk = 2.0f * PI / fos;
     const bool fmEnv = P[P_FM_ENV] != 0, sync2 = P[P_SYNC] != 0, ffmNoise = P[P_FFM_NOISE] != 0;
     const float steal = 1.0f / (0.003f * fos);
-    /* SPREAD: odd voices (1, 3, 5) left, even right */
-    float pan = (idx & 1 ? 1.0f : -1.0f) * gSpread;
+    /* SPREAD: the voice's side (set when its note starts) */
+    (void)idx;
+    float pan = v.side * gSpread;
     const float gl = minf(1.0f, 1.0f - pan), gr = minf(1.0f, 1.0f + pan);
 
     const float bow = 0.05f + 0.025f * v.vr[8], bow2 = 0.05f - 0.025f * v.vr[8];
