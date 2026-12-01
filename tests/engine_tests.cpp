@@ -9,6 +9,7 @@
 #include <algorithm>
 #include <cmath>
 #include <cstdio>
+#include <cstring>
 #include <vector>
 
 using namespace hm;
@@ -368,6 +369,48 @@ static void testBlocks()
     CHECK(d < 1e-5f, "block sizes differ by %.6f", d);
 }
 
+/* BALANCE: left against right (dB, + = left louder) over single notes and triads */
+static double balance(Program p)
+{
+    Engine e;
+    e.prepare(48000.0f);
+    e.setProgram(p);
+    std::vector<float> L(256), R(256);
+    double l = 0, r = 0;
+    auto run = [&](int f) {
+        for (int d = 0; d < f; d += 256) {
+            e.render(L.data(), R.data(), 256);
+            for (int i = 0; i < 256; i++) { l += (double)L[(size_t)i] * L[(size_t)i]; r += (double)R[(size_t)i] * R[(size_t)i]; }
+        }
+    };
+    const int notes[8] = {60, 62, 64, 65, 67, 69, 71, 72};
+    for (int n : notes) { e.noteOn(1, n, 0.8f); run(12000); e.noteOff(1, n); run(4800); }
+    for (int k = 0; k < 6; k++) {
+        int b = 48 + 2 * k;
+        e.noteOn(1, b, 0.8f); e.noteOn(1, b + 4, 0.8f); e.noteOn(1, b + 7, 0.8f);
+        run(24000);
+        e.noteOff(1, b); e.noteOff(1, b + 4); e.noteOff(1, b + 7);
+        run(4800);
+    }
+    return 10.0 * std::log10((l + 1e-12) / (r + 1e-12));
+}
+
+/* SPREAD doesn't pull to one side: every factory program at full SPREAD in each play mode (a single note used to
+ * sit left, a chord leaned left and wandered across; the effects as they are, so within 1.5 dB) */
+static void testBalance()
+{
+    for (int i = 0; i < numFactory(); i++)
+        for (int m = 0; m < NPLAYMODE; m++) {
+            Program p = factory(i);
+            if (p.p[P_ARP_ON] || p.p[P_SEQ_ON] || std::strcmp(p.name, "Resonator Tone") == 0)
+                continue;                        /* (Resonator Tone's two sides ring at different pitches on purpose) */
+            p.p[P_SPREAD] = 127;
+            p.p[P_PLAY_MODE] = (int16_t)m;
+            double b = balance(p);
+            CHECK(std::fabs(b) < 1.5, "balance: %s, play mode %d, SPREAD 127: %+.2f dB (+ left)", p.name, m, b);
+        }
+}
+
 int main()
 {
     std::printf("programs (%d):\n", numFactory());
@@ -380,6 +423,7 @@ int main()
     testMpeAndMatrix();
     testCc74();
     testBlocks();
+    testBalance();
     std::printf(fails ? "%d FAILED\n" : "all passed\n", fails);
     return fails;
 }

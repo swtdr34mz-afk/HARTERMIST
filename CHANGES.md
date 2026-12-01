@@ -4,6 +4,9 @@ The newest first. To release a new version: raise the number in VERSION and put 
 "## <the new number>". After the merge into main the release is made by itself (auto-release.yml), the
 downloads are built into it, and the website and the Discord post follow.
 
+## 1.4.3
+- Fix: with SPREAD up, sounds no longer lean to the left or wander from left to right. A single note now sits in the middle and the next ones go right and left in turn; MONO sits in the middle. (Thanks MichealW WA for the report on the other synths - HARTERMIST had the same thing.)
+
 ## 1.4.2
 <!-- no-announce -->
 - The voice menu says 6 voices (classic).
