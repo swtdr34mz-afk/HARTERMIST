@@ -17,9 +17,9 @@ static Store &get()
 {
     if (store == nullptr) {
         store = new Store();
-        store->t[0] = juce::Typeface::createSystemTypefaceFor(BinaryData::BarlowCondensedSemiBold_ttf, BinaryData::BarlowCondensedSemiBold_ttfSize);
-        store->t[1] = juce::Typeface::createSystemTypefaceFor(BinaryData::BarlowCondensedBold_ttf, BinaryData::BarlowCondensedBold_ttfSize);
-        store->t[2] = juce::Typeface::createSystemTypefaceFor(BinaryData::BarlowCondensedBlackItalic_ttf, BinaryData::BarlowCondensedBlackItalic_ttfSize);
+        store->t[0] = juce::Typeface::createSystemTypefaceFor(BinaryData::BarlowSemiBold_ttf, BinaryData::BarlowSemiBold_ttfSize);
+        store->t[1] = juce::Typeface::createSystemTypefaceFor(BinaryData::BarlowBold_ttf, BinaryData::BarlowBold_ttfSize);
+        store->t[2] = juce::Typeface::createSystemTypefaceFor(BinaryData::BarlowExtraBoldItalic_ttf, BinaryData::BarlowExtraBoldItalic_ttfSize);
         store->t[3] = juce::Typeface::createSystemTypefaceFor(BinaryData::AnonymousProBold_ttf, BinaryData::AnonymousProBold_ttfSize);
         store->tag = juce::ImageFileFormat::loadFrom(BinaryData::swtdr34mztag_png, BinaryData::swtdr34mztag_pngSize);
     }
@@ -39,16 +39,16 @@ Look::Look()
 {
     using namespace juce;
     setColour(ResizableWindow::backgroundColourId, col::panel);
-    setColour(PopupMenu::backgroundColourId, Colour(0xff211a13));
+    setColour(PopupMenu::backgroundColourId, Colour(0xff1b1b1e));
     setColour(PopupMenu::textColourId, col::legend);
-    setColour(PopupMenu::highlightedBackgroundColourId, Colour(0xff9a5f22));
+    setColour(PopupMenu::highlightedBackgroundColourId, Colour(0xffc4561a));
     setColour(PopupMenu::highlightedTextColourId, Colours::white);
     setColour(PopupMenu::headerTextColourId, col::dim);
-    setColour(AlertWindow::backgroundColourId, Colour(0xff211a13));
+    setColour(AlertWindow::backgroundColourId, Colour(0xff1b1b1e));
     setColour(AlertWindow::textColourId, col::legend);
     setColour(TextEditor::backgroundColourId, Colour(0xff0b0b0c));
     setColour(TextEditor::textColourId, col::legend);
-    setColour(TextButton::buttonColourId, Colour(0xff3d3226));
+    setColour(TextButton::buttonColourId, Colour(0xff2c2c30));
 }
 juce::Typeface::Ptr Look::getTypefaceForFont(const juce::Font &) { return get().t[0]; }
 void Look::drawPopupMenuBackground(juce::Graphics &g, int w, int h)
@@ -59,7 +59,7 @@ void Look::drawPopupMenuBackground(juce::Graphics &g, int w, int h)
 }
 
 /* ------------------------------------------------------------------------- the letters --- */
-/* the panel's legends: Barlow Condensed (SIL OFL, fonts/), filled; h is the capitals' height (Barlow's capitals are
+/* the panel's legends: Barlow (SIL OFL, fonts/), filled; h is the capitals' height (Barlow's capitals are
  * 0.7 of its em), tracking in em, as a printer spaces them */
 static constexpr float CAP = 0.70f;
 static juce::GlyphArrangement arrange(const juce::String &text, float h, Face f, float tracking)
@@ -98,6 +98,165 @@ void drawLegendLeft(juce::Graphics &g, const juce::String &text, juce::Point<flo
     auto p = legendPath(text, h, f, tracking);
     p.applyTransform(juce::AffineTransform::translation(c.x, c.y - h * 0.5f));
     g.fillPath(p);
+}
+
+/* ------------------------------------------------------------------ the LCD's segments --- */
+/* a 14-segment cell: a b c d e f (the frame), g G (the middle, left and right), h i j (up: left diagonal, middle,
+ * right diagonal), k l m (down: left diagonal, middle, right diagonal) */
+static const char *segsOf(juce::juce_wchar ch)
+{
+    switch (juce::CharacterFunctions::toUpperCase(ch)) {
+    case '0': return "abcdefjk";
+    case '1': return "bcj";
+    case '2': return "abdegG";
+    case '3': return "abcdG";
+    case '4': return "bcfgG";
+    case '5': return "acdfgG";
+    case '6': return "acdefgG";
+    case '7': return "abc";
+    case '8': return "abcdefgG";
+    case '9': return "abcdfgG";
+    case 'A': return "abcefgG";
+    case 'B': return "abcdilG";
+    case 'C': return "adef";
+    case 'D': return "abcdil";
+    case 'E': return "adefg";
+    case 'F': return "aefg";
+    case 'G': return "acdefG";
+    case 'H': return "bcefgG";
+    case 'I': return "adil";
+    case 'J': return "bcde";
+    case 'K': return "efgjm";
+    case 'L': return "def";
+    case 'M': return "bcefhj";
+    case 'N': return "bcefhm";
+    case 'O': return "abcdef";
+    case 'P': return "abefgG";
+    case 'Q': return "abcdefm";
+    case 'R': return "abefgGm";
+    case 'S': return "acdfgG";
+    case 'T': return "ail";
+    case 'U': return "bcdef";
+    case 'V': return "efjk";
+    case 'W': return "bcefkm";
+    case 'X': return "hjkm";
+    case 'Y': return "hjl";
+    case 'Z': return "adjk";
+    case '-': return "gG";
+    case '+': return "gGil";
+    case '*': return "gGhijklm";
+    case '/': return "jk";
+    case '\\': return "hm";
+    case '_': return "d";
+    case '=': return "dgG";
+    case '\'': return "i";
+    case '"': return "fi";
+    case '(': case '<': return "jm";
+    case ')': case '>': return "hk";
+    case '[': return "adef";
+    case ']': return "abcd";
+    case '#': return "bcdgGil";
+    case '%': return "cfjkgG";
+    case '&': return "adehjgm";
+    case '!': return "bc";
+    case '?': return "abGl";
+    case '$': return "acdfgGil";
+    case '@': return "abdefGi";
+    default: return "";
+    }
+}
+static constexpr float SEG_W = 0.62f, SEG_GAP = 0.16f, SEG_SKEW = 0.11f;
+float segWidth(const juce::String &text, float h)
+{
+    int n = 0;
+    for (auto ch : text)
+        if (ch != '.' && ch != ':')
+            n++;
+    return n <= 0 ? 0.0f : h * ((SEG_W + SEG_GAP) * (float)n - SEG_GAP);
+}
+static void segPoly(juce::Path &p, juce::Point<float> a, juce::Point<float> b, float t, float shorten)
+{
+    auto d = b - a;
+    float len = std::sqrt(d.x * d.x + d.y * d.y);
+    if (len < 1e-3f)
+        return;
+    auto u = d / len, n = juce::Point<float>(-u.y, u.x);
+    a += u * shorten;
+    b -= u * shorten;
+    const float h = t * 0.5f;
+    p.startNewSubPath(a);
+    p.lineTo(a + u * h + n * h);
+    p.lineTo(b - u * h + n * h);
+    p.lineTo(b);
+    p.lineTo(b - u * h - n * h);
+    p.lineTo(a + u * h - n * h);
+    p.closeSubPath();
+}
+static juce::Path cellPath(const char *segs, float x0, float y0, float h)
+{
+    juce::Path p;
+    const float w = h * SEG_W, t = h * 0.115f, gap = t * 0.32f;
+    const float L = x0 + t * 0.5f, R = x0 + w - t * 0.5f, T = y0 + t * 0.5f, B = y0 + h - t * 0.5f, M = y0 + h * 0.5f,
+                C = x0 + w * 0.5f;
+    using P = juce::Point<float>;
+    for (const char *c = segs; *c; c++) {
+        switch (*c) {
+        case 'a': segPoly(p, P(L, T), P(R, T), t, gap); break;
+        case 'b': segPoly(p, P(R, T), P(R, M), t, gap); break;
+        case 'c': segPoly(p, P(R, M), P(R, B), t, gap); break;
+        case 'd': segPoly(p, P(L, B), P(R, B), t, gap); break;
+        case 'e': segPoly(p, P(L, M), P(L, B), t, gap); break;
+        case 'f': segPoly(p, P(L, T), P(L, M), t, gap); break;
+        case 'g': segPoly(p, P(L, M), P(C, M), t, gap); break;
+        case 'G': segPoly(p, P(C, M), P(R, M), t, gap); break;
+        case 'h': segPoly(p, P(L, T), P(C, M), t * 0.8f, t * 1.1f); break;
+        case 'i': segPoly(p, P(C, T), P(C, M), t, gap * 1.6f); break;
+        case 'j': segPoly(p, P(R, T), P(C, M), t * 0.8f, t * 1.1f); break;
+        case 'k': segPoly(p, P(C, M), P(L, B), t * 0.8f, t * 1.1f); break;
+        case 'l': segPoly(p, P(C, M), P(C, B), t, gap * 1.6f); break;
+        case 'm': segPoly(p, P(C, M), P(R, B), t * 0.8f, t * 1.1f); break;
+        default: break;
+        }
+    }
+    /* (leaning forward, as such glass does) */
+    p.applyTransform(juce::AffineTransform(1.0f, -SEG_SKEW, SEG_SKEW * (y0 + h), 0.0f, 1.0f, 0.0f));
+    return p;
+}
+void drawSeg(juce::Graphics &g, const juce::String &text, juce::Point<float> leftTop, float h, juce::Colour on, juce::Colour ghost, int cells)
+{
+    const float step = h * (SEG_W + SEG_GAP);
+    juce::Path lit, off;
+    float x = leftTop.x;
+    int n = 0;
+    juce::String t = text;
+    for (int i = 0; i < t.length(); i++) {
+        auto ch = t[i];
+        if (ch == '.' || ch == ':') {
+            float r = h * 0.07f, cx = x - step * 0.5f * SEG_GAP / (SEG_W + SEG_GAP) + h * 0.01f;
+            if (ch == '.')
+                lit.addEllipse(cx - r - SEG_SKEW * 0.0f, leftTop.y + h - r * 2.0f, r * 2.0f, r * 2.0f);
+            else {
+                lit.addEllipse(cx - r + SEG_SKEW * h * 0.3f, leftTop.y + h * 0.28f, r * 2.0f, r * 2.0f);
+                lit.addEllipse(cx - r + SEG_SKEW * h * 0.1f, leftTop.y + h * 0.66f, r * 2.0f, r * 2.0f);
+            }
+            continue;
+        }
+        if (cells < 0 || n < cells) {
+            off.addPath(cellPath("abcdefgGhijklm", x, leftTop.y, h));
+            lit.addPath(cellPath(segsOf(ch), x, leftTop.y, h));
+        }
+        x += step;
+        n++;
+    }
+    for (; cells > 0 && n < cells; n++, x += step)   /* (the unused cells: only their ghost) */
+        off.addPath(cellPath("abcdefgGhijklm", x, leftTop.y, h));
+    g.setColour(ghost);
+    g.fillPath(off);
+    /* the lit segments: their glow in the glass, then themselves */
+    g.setColour(on.withAlpha(0.22f));
+    g.strokePath(lit, juce::PathStrokeType(h * 0.07f, juce::PathStrokeType::curved, juce::PathStrokeType::rounded));
+    g.setColour(on);
+    g.fillPath(lit);
 }
 
 /* ------------------------------------------------------------------------- the panel --- */

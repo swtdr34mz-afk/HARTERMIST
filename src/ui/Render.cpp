@@ -199,9 +199,15 @@ juce::Image renderKnob(float d, int kind, uint32_t seed, float sc)
                         if (cr < 0.035f)
                             base *= 0.75f + 0.25f * cr / 0.035f;
                         float v = base + spec;
-                        r = v * 1.02f;           /* (champagne anodised) */
-                        g = v * 0.93f;
-                        b = v * 0.76f;
+                        if (chamfer) {           /* (a chrome rim round the black cap) */
+                            r = v;
+                            g = v;
+                            b = v * 1.03f;
+                        } else {                 /* (the cap: black satin, its turned rings faint) */
+                            r = v * 0.22f;
+                            g = v * 0.22f;
+                            b = v * 0.235f;
+                        }
                         if (printed) {
                             /* a fingerprint: the grease takes the polish (a hazy, flatter patch, its ridges) */
                             float ru = (cx - pu) / (capR * 0.75f), rv = (cy - pv) / (capR * 0.95f);
@@ -318,13 +324,13 @@ juce::Image renderFaderCap(float d, uint32_t seed, float sc)
                     float spec = 0.26f * std::pow(juce::jmax(0.0f, dot3(n, H)), 18.0f) * grain;
                     float v = 0.035f + 0.08f * diff + spec + 0.04f * std::pow(1.0f - n.z, 3.0f);
                     float cr_ = v, cg = v * 1.02f, cb = v * 0.96f;
-                    /* the cream line: printed across its middle, rubbed thin where the finger sits */
+                    /* the orange line: printed across its middle, rubbed thin where the finger sits */
                     if (std::fabs(py) < 0.075f && std::fabs(px) < hw - 0.2f) {
                         float wear = 1.0f - worn * std::exp(-std::pow((px - wornAt) * 2.5f, 2.0f));
                         float ink = (0.55f + 0.35f * diff) * wear * (0.85f + 0.15f * h01(x, y, seed + 3u));
-                        cr_ = cr_ + (0.92f * ink - cr_) * wear;
-                        cg = cg + (0.87f * ink - cg) * wear;
-                        cb = cb + (0.74f * ink - cb) * wear;
+                        cr_ = cr_ + (1.00f * ink - cr_) * wear;
+                        cg = cg + (0.45f * ink - cg) * wear;
+                        cb = cb + (0.10f * ink - cb) * wear;
                     }
                     r += cr_;
                     gg += cg;
@@ -402,6 +408,84 @@ juce::Image renderButton(float d, uint32_t seed, float sc, bool lit)
     return img;
 }
 
+/* ================================================================================ a rubber key === */
+/* w x h: black rubber, its top softly domed, a slit of orange light at its top edge (lit: glowing, and the light
+ * spilling round the key); each its own: a little worn shiny in its middle */
+juce::Image renderKey(float w, float h, uint32_t seed, float sc, bool lit)
+{
+    const float m = 10.0f + (lit ? 8.0f : 0.0f);
+    const int SW = juce::jmax(4, (int)std::ceil((w + 2 * m) * sc)), SH = juce::jmax(4, (int)std::ceil((h + 2 * m) * sc));
+    juce::Image img(juce::Image::ARGB, SW, SH, true);
+    juce::Image::BitmapData bd(img, juce::Image::BitmapData::writeOnly);
+    Rng rnd(seed);
+    const float cx = (float)SW * 0.5f, cy = (float)SH * 0.5f, hw = w * 0.5f * sc, hh = h * 0.5f * sc, cr = 6.0f * sc;
+    const float shine = rnd.range(0.0f, 1.0f);
+    auto sdf = [&](float px, float py) {
+        float qx = std::fabs(px) - (hw - cr), qy = std::fabs(py) - (hh - cr);
+        float ox = juce::jmax(qx, 0.0f), oy = juce::jmax(qy, 0.0f);
+        return std::sqrt(ox * ox + oy * oy) + juce::jmin(juce::jmax(qx, qy), 0.0f) - cr;
+    };
+    const float slitY = -hh + 5.0f * sc, slitH = 2.2f * sc, slitW = hw * 0.55f;
+    for (int y = 0; y < SH; y++)
+        for (int x = 0; x < SW; x++) {
+            float r = 0, g = 0, b = 0, sh = 0, glow = 0;
+            int body = 0;
+            for (int sy = 0; sy < 2; sy++)
+                for (int sx = 0; sx < 2; sx++) {
+                    float px = (float)x + 0.25f + 0.5f * (float)sx - cx, py = (float)y + 0.25f + 0.5f * (float)sy - cy;
+                    float d = sdf(px, py);
+                    if (d > 0.0f) {
+                        /* the well it sits in (a dark gap), its shadow; lit: the light round it */
+                        float gap = d < 1.6f * sc ? 0.8f : 0.0f;
+                        float ds = sdf(px - 1.0f * sc, py - 2.0f * sc);
+                        sh += clamp01(juce::jmax(gap, 0.6f * (1.0f - smooth(0.0f, 5.0f * sc, ds))));
+                        if (lit)
+                            glow += 0.45f * std::exp(-d / (4.0f * sc));
+                        continue;
+                    }
+                    body++;
+                    /* the dome: the normal from how far in from the edge */
+                    float in = clamp01(-d / (6.0f * sc));
+                    float gx = sdf(px + 0.5f, py) - sdf(px - 0.5f, py), gy = sdf(px, py + 0.5f) - sdf(px, py - 0.5f);
+                    float gl = std::sqrt(gx * gx + gy * gy) + 1e-6f;
+                    float a = (1.0f - in) * 1.1f;
+                    V3 n = norm3({std::sin(a) * gx / gl, std::sin(a) * gy / gl + 0.02f * py / hh, std::cos(a)});
+                    float diff = juce::jmax(0.0f, dot3(n, L));
+                    float grain = 0.85f + 0.3f * h01(x, y, seed);
+                    float sp = 0.10f * std::pow(juce::jmax(0.0f, dot3(n, H)), 12.0f);
+                    /* worn shiny where the thumb goes */
+                    float worn = shine * 0.06f * std::exp(-(px * px) / (hw * hw * 0.3f) - (py * py) / (hh * hh * 0.5f));
+                    float v = (0.045f + 0.07f * diff) * grain + sp + worn;
+                    float cr_ = v, cg = v, cb = v * 1.06f;
+                    /* the slit of light */
+                    if (std::fabs(px) < slitW && std::fabs(py - slitY) < slitH) {
+                        float e = (1.0f - std::fabs(px) / slitW);
+                        if (lit) {
+                            cr_ = 1.0f;
+                            cg = 0.50f + 0.25f * e;
+                            cb = 0.12f + 0.15f * e;
+                        } else {
+                            cr_ = 0.11f;
+                            cg = 0.07f;
+                            cb = 0.05f;
+                        }
+                    }
+                    r += cr_;
+                    g += cg;
+                    b += cb;
+                }
+            float cov = (float)body / 4.0f, sa = sh / 4.0f, ga = glow / 4.0f;
+            if (body > 0) {
+                float aa = cov + sa * (1.0f - cov), k = cov / aa;
+                put(bd, x, y, r / (float)body * k, g / (float)body * k, b / (float)body * k, aa);
+            } else if (lit && ga > 0.003f && sa < 0.5f)
+                put(bd, x, y, 1.0f, 0.45f, 0.08f, ga * (1.0f - sa));
+            else if (sa > 0.002f)
+                put(bd, x, y, 0, 0, 0, sa);
+        }
+    return img;
+}
+
 /* ================================================================================ the panel === */
 juce::Image renderPanelFace(float w, float h, float sc, const std::vector<juce::Point<float>> &hot)
 {
@@ -426,24 +510,24 @@ juce::Image renderPanelFace(float w, float h, float sc, const std::vector<juce::
             /* the light: a lamp up to the left, falling off; its sheen showing only in a soft patch */
             float lx = ux / w, ly = uy / h;
             float light = 1.0f - 0.30f * std::sqrt(lx * lx * 0.6f + ly * ly);
-            float sheen = 0.022f * std::exp(-std::pow((lx - 0.30f) * 2.6f, 2.0f) - std::pow((ly - 0.18f) * 3.2f, 2.0f));
+            float sheen = 0.030f * std::exp(-std::pow((lx - 0.30f) * 2.6f, 2.0f) - std::pow((ly - 0.18f) * 3.2f, 2.0f));
             /* the powder coat: a fine orange peel (two scales of soft bumps) and the sand under it */
             float peel = (fbm(ux * 0.55f, uy * 0.55f, 77u, 2) - 0.5f) * 0.6f + (vnoise(ux * 1.6f, uy * 1.6f, 78u) - 0.5f) * 0.4f;
             float sand = (h01(x, y, 17u) - 0.5f);
             float mottle = (fbm(ux * 0.010f, uy * 0.010f, 404u, 3) - 0.5f);   /* (never quite even) */
-            float v = (1.0f + 0.06f * mottle) * light + peel * 0.05f + sand * 0.035f;
+            float v = (1.0f + 0.05f * mottle) * light + peel * 0.10f + sand * 0.06f;
             /* where hands go: the coat polished smoother, a touch darker and glossier */
             float wear = wg.at(ux, uy);
             float wn = fbm(ux * 0.05f, uy * 0.05f, 55u, 3);
             v += wear * (0.05f + 0.05f * wn) - wear * peel * 0.03f;
-            /* the tobacco-brown coat */
-            float r = 0.165f * v + sheen, g = 0.125f * v + sheen * 1.02f, b = 0.090f * v + sheen * 0.9f;
+            /* the faceplate: black plastic, a fine moulded texture */
+            float r = 0.070f * v + sheen, g = 0.071f * v + sheen, b = 0.076f * v + sheen * 1.05f;
             /* the edge: the coat chipped through to the bare metal at the corners and along the rim */
             float rim = smooth(-4.0f * sc, 0.0f, dist);
             float rub = rim * smooth(0.5f, 0.78f, fbm(ux * 0.08f, uy * 0.08f, 812u, 4));
-            r += rub * 0.34f;
-            g += rub * 0.34f;
-            b += rub * 0.33f;
+            r += rub * 0.05f;
+            g += rub * 0.05f;
+            b += rub * 0.055f;
             r += rim * 0.05f * (1.0f - ly);
             g += rim * 0.05f * (1.0f - ly);
             b += rim * 0.045f * (1.0f - ly);

@@ -4,6 +4,12 @@ The newest first. To release a new version: raise the number in VERSION and put 
 "## <the new number>". After the merge into main the release is made by itself (auto-release.yml), the
 downloads are built into it, and the website and the Discord post follow.
 
+## 1.6.0
+- New look: a 90s car stereo. Matte black faceplate, chrome-lettered name, orange speed stripes on the section titles, chrome trim
+- A wide backlit LCD with 14-segment letters: the preset name big, place and tempo under it, ARP / SEQ / REC / PLAY icons and an eight-bar voice analyser; the effect pages' values in the same letters
+- Black rubber keys with an orange backlit slit, black knobs with a chrome rim and an orange line, rubber slider caps
+- Lettering now in Barlow
+
 ## 1.5.0
 - New panel, HARTERMIST's own: tobacco-brown powder coat, sections on inset plates, new section order (control block on the left, OUTPUT over ENV on the right)
 - New lettering: Barlow Condensed for all legends and the logo (replaces the old squared stroke letters)
