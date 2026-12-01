@@ -116,4 +116,4 @@ JUCE 8 comes from GitHub. The engine's tests: `cmake -S tests -B build-tests && 
 
 ## License
 
-MPL-2.0. The fonts: Fira Sans and Anonymous Pro (SIL Open Font License, `fonts/`).
+MPL-2.0. The fonts: Barlow Condensed and Anonymous Pro (SIL Open Font License, `fonts/`).

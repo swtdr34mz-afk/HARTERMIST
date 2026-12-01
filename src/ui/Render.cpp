@@ -199,9 +199,9 @@ juce::Image renderKnob(float d, int kind, uint32_t seed, float sc)
                         if (cr < 0.035f)
                             base *= 0.75f + 0.25f * cr / 0.035f;
                         float v = base + spec;
-                        r = v * 0.97f;
-                        g = v * 0.985f;
-                        b = v * 1.0f;
+                        r = v * 1.02f;           /* (champagne anodised) */
+                        g = v * 0.93f;
+                        b = v * 0.76f;
                         if (printed) {
                             /* a fingerprint: the grease takes the polish (a hazy, flatter patch, its ridges) */
                             float ru = (cx - pu) / (capR * 0.75f), rv = (cy - pv) / (capR * 0.95f);
@@ -230,9 +230,9 @@ juce::Image renderKnob(float d, int kind, uint32_t seed, float sc)
                         float grain = 0.85f + 0.3f * h01(x, y, seed);
                         float v = (0.028f + 0.07f * diff) * ao + spec * grain * ao;
                         v += 0.06f * std::pow(1.0f - n.z, 3.0f);   /* (a little sky in its far side) */
-                        r = v;
-                        g = v * 1.01f;
-                        b = v * 1.04f;
+                        r = v * 1.03f;           /* (the skirt: black with a little warmth in it) */
+                        g = v * 1.0f;
+                        b = v * 0.94f;
                     }
                     accR += r;
                     accG += g;
@@ -272,6 +272,8 @@ juce::Image renderKnob(float d, int kind, uint32_t seed, float sc)
 }
 
 /* ================================================================================ the slider's cap === */
+/* square-shouldered: a dark moulded block (d wide, 0.62 d high), its top dished across, a cream line along its middle;
+ * each its own: not quite level, its line a little worn */
 juce::Image renderFaderCap(float d, uint32_t seed, float sc)
 {
     const float m = shadowMargin(d) * 1.3f, full = d + 2.0f * m;
@@ -280,7 +282,14 @@ juce::Image renderFaderCap(float d, uint32_t seed, float sc)
     juce::Image::BitmapData bd(img, juce::Image::BitmapData::writeOnly);
     const float c = (float)S * 0.5f, R = d * 0.5f * sc;
     Rng rnd(seed);
-    const float tiltx = rnd.range(-0.06f, 0.06f), tilty = rnd.range(-0.06f, 0.06f);   /* (not quite level) */
+    const float hw = 1.0f, hh = 0.62f, cr = 0.16f;   /* (half sizes, in R; the corners' radius) */
+    const float tiltx = rnd.range(-0.05f, 0.05f), tilty = rnd.range(-0.05f, 0.05f);
+    const float wornAt = rnd.range(-0.6f, 0.6f), worn = rnd.range(0.0f, 0.5f);
+    auto sdf = [&](float px, float py) {
+        float qx = std::fabs(px) - (hw - cr), qy = std::fabs(py) - (hh - cr);
+        float ox = juce::jmax(qx, 0.0f), oy = juce::jmax(qy, 0.0f);
+        return std::sqrt(ox * ox + oy * oy) + juce::jmin(juce::jmax(qx, qy), 0.0f) - cr;
+    };
     for (int y = 0; y < S; y++)
         for (int x = 0; x < S; x++) {
             float r = 0, gg = 0, b = 0, sh = 0;
@@ -288,26 +297,38 @@ juce::Image renderFaderCap(float d, uint32_t seed, float sc)
             for (int sy = 0; sy < 2; sy++)
                 for (int sx = 0; sx < 2; sx++) {
                     float px = ((float)x + 0.25f + 0.5f * (float)sx - c) / R, py = ((float)y + 0.25f + 0.5f * (float)sy - c) / R;
-                    float rho = std::sqrt(px * px + py * py);
-                    if (rho > 1.0f) {
-                        sh += clamp01(dropShadow(px, py, 0.18f, 0.36f, 0.8f, 0.8f) + 0.4f * (1.0f - smooth(1.0f, 1.1f, rho)));
+                    float dist = sdf(px, py);
+                    if (dist > 0.0f) {
+                        float ds = sdf(px - 0.14f, py - 0.26f);
+                        sh += clamp01(0.75f * (1.0f - smooth(0.0f, 0.55f, ds)) + 0.4f * (1.0f - smooth(0.0f, 0.08f, dist)));
                         continue;
                     }
                     body++;
-                    float th = std::atan2(py, px), ct = std::cos(th), st = std::sin(th);
                     V3 n;
-                    if (rho > 0.8f) {                /* the rounded rim */
-                        float a = 0.15f + 1.25f * (rho - 0.8f) / 0.2f;
-                        n = norm3({std::sin(a) * ct + tiltx, std::sin(a) * st + tilty, std::cos(a)});
-                    } else                           /* the top, dished a little */
-                        n = norm3({-0.16f * rho / 0.8f * ct + tiltx, -0.16f * rho / 0.8f * st + tilty, 1.0f});
+                    const float bev = 0.13f;
+                    if (dist > -bev) {               /* the rounded shoulders */
+                        float t = (dist + bev) / bev, a = 0.2f + 1.2f * t;
+                        float gx = sdf(px + 0.01f, py) - sdf(px - 0.01f, py), gy = sdf(px, py + 0.01f) - sdf(px, py - 0.01f);
+                        float gl = std::sqrt(gx * gx + gy * gy) + 1e-6f;
+                        n = norm3({std::sin(a) * gx / gl + tiltx, std::sin(a) * gy / gl + tilty, std::cos(a)});
+                    } else                           /* the top, dished across (a finger's groove) */
+                        n = norm3({tiltx, 0.30f * py / hh + tilty, 1.0f});
                     float diff = juce::jmax(0.0f, dot3(n, L));
-                    float grain = 0.75f + 0.5f * h01(x * 2 + sx, y * 2 + sy, seed);
-                    float spec = 0.30f * std::pow(juce::jmax(0.0f, dot3(n, H)), 22.0f) * grain;
-                    float v = 0.03f + 0.075f * diff + spec + 0.05f * std::pow(1.0f - n.z, 3.0f);
-                    r += v;
-                    gg += v * 1.01f;
-                    b += v * 1.04f;
+                    float grain = 0.8f + 0.4f * h01(x * 2 + sx, y * 2 + sy, seed);
+                    float spec = 0.26f * std::pow(juce::jmax(0.0f, dot3(n, H)), 18.0f) * grain;
+                    float v = 0.035f + 0.08f * diff + spec + 0.04f * std::pow(1.0f - n.z, 3.0f);
+                    float cr_ = v, cg = v * 1.02f, cb = v * 0.96f;
+                    /* the cream line: printed across its middle, rubbed thin where the finger sits */
+                    if (std::fabs(py) < 0.075f && std::fabs(px) < hw - 0.2f) {
+                        float wear = 1.0f - worn * std::exp(-std::pow((px - wornAt) * 2.5f, 2.0f));
+                        float ink = (0.55f + 0.35f * diff) * wear * (0.85f + 0.15f * h01(x, y, seed + 3u));
+                        cr_ = cr_ + (0.92f * ink - cr_) * wear;
+                        cg = cg + (0.87f * ink - cg) * wear;
+                        cb = cb + (0.74f * ink - cb) * wear;
+                    }
+                    r += cr_;
+                    gg += cg;
+                    b += cb;
                 }
             float cov = (float)body / 4.0f, sa = sh / 4.0f;
             if (body > 0) {
@@ -317,10 +338,10 @@ juce::Image renderFaderCap(float d, uint32_t seed, float sc)
                 put(bd, x, y, 0, 0, 0, sa);
         }
     juce::Graphics g(img);
-    if (rnd.next() < 0.5f) {                     /* dust in its dish */
-        float a = rnd.range(0.0f, 6.28f), rr = rnd.range(0.0f, 0.7f) * R, s = rnd.range(0.3f, 0.7f) * sc;
-        g.setColour(juce::Colour::fromFloatRGBA(0.75f, 0.74f, 0.72f, 0.75f));
-        g.fillEllipse(c + std::cos(a) * rr - s, c + std::sin(a) * rr - s, 2 * s, 2 * s);
+    if (rnd.next() < 0.5f) {                     /* dust in its groove */
+        float px = c + rnd.range(-0.7f, 0.7f) * R, py = c + rnd.range(-0.4f, 0.4f) * R, s = rnd.range(0.3f, 0.7f) * sc;
+        g.setColour(juce::Colour::fromFloatRGBA(0.75f, 0.74f, 0.70f, 0.75f));
+        g.fillEllipse(px - s, py - s, 2 * s, 2 * s);
     }
     return img;
 }
@@ -335,7 +356,7 @@ juce::Image renderButton(float d, uint32_t seed, float sc, bool lit)
     const float c = (float)S * 0.5f, R = d * 0.5f * sc;
     Rng rnd(seed);
     /* each its own white (a touch warmer or cooler, older) */
-    const float age = rnd.range(0.0f, 1.0f), wr = 0.965f + 0.01f * age, wg = 0.965f + 0.004f * age, wb = 0.975f - 0.03f * age;
+    const float age = rnd.range(0.0f, 1.0f), wr = 0.95f + 0.01f * age, wg = 0.925f - 0.01f * age, wb = 0.84f - 0.05f * age;
     for (int y = 0; y < S; y++)
         for (int x = 0; x < S; x++) {
             float r = 0, g = 0, b = 0, sh = 0, glow = 0;
@@ -364,9 +385,9 @@ juce::Image renderButton(float d, uint32_t seed, float sc, bool lit)
                         b += v * wb + spec;
                     } else {
                         float e = 0.75f + 0.35f * (1.0f - rho * rho);
-                        r += juce::jmin(1.0f, 0.55f + 0.5f * e) * (0.75f + 0.25f * wrap) + spec;
-                        g += (0.08f + 0.14f * e) * (0.75f + 0.25f * wrap) + spec * 0.9f;
-                        b += (0.12f + 0.16f * e) * (0.75f + 0.25f * wrap) + spec * 0.9f;
+                        r += juce::jmin(1.0f, 0.6f + 0.45f * e) * (0.75f + 0.25f * wrap) + spec;
+                        g += (0.32f + 0.30f * e) * (0.75f + 0.25f * wrap) + spec * 0.9f;
+                        b += (0.04f + 0.08f * e) * (0.75f + 0.25f * wrap) + spec * 0.8f;
                     }
                 }
             float cov = (float)body / 4.0f, sa = sh / 4.0f, ga = glow / 4.0f;
@@ -374,7 +395,7 @@ juce::Image renderButton(float d, uint32_t seed, float sc, bool lit)
                 float a = cov + sa * (1.0f - cov), k = cov / a;
                 put(bd, x, y, r / (float)body * k, g / (float)body * k, b / (float)body * k, a);
             } else if (lit && ga > 0.003f && sa < 0.5f) {
-                put(bd, x, y, 1.0f, 0.12f, 0.2f, ga * (1.0f - sa));
+                put(bd, x, y, 1.0f, 0.55f, 0.12f, ga * (1.0f - sa));
             } else if (sa > 0.002f)
                 put(bd, x, y, 0, 0, 0, sa);
         }
@@ -387,26 +408,10 @@ juce::Image renderPanelFace(float w, float h, float sc, const std::vector<juce::
     const int W = juce::jmax(4, (int)std::ceil(w * sc)), Hh = juce::jmax(4, (int)std::ceil(h * sc));
     juce::Image img(juce::Image::RGB, W, Hh, false);
     juce::Image::BitmapData bd(img, juce::Image::BitmapData::writeOnly);
-    /* the brushed grain: each row its own streaks, long along x */
+    /* the wear, from where hands go */
     const WearGrid wg(w, h, hot, 70.0f, 55.0f, true);
-    std::vector<float> row((size_t)W), tmp((size_t)W);
-    const int blur = juce::jmax(2, (int)(14.0f * sc));
     const float edge = 3.0f * sc, rad = 10.0f * sc;
     for (int y = 0; y < Hh; y++) {
-        for (int x = 0; x < W; x++)
-            tmp[(size_t)x] = h01(x, y, 991u) - 0.5f;
-        /* (a running mean: the streaks) */
-        float acc = 0.0f;
-        for (int x = -blur; x < W + blur; x++) {
-            int xi = juce::jlimit(0, W - 1, x);
-            acc += tmp[(size_t)xi];
-            int xo = x - 2 * blur;
-            if (xo >= -blur)
-                acc -= tmp[(size_t)juce::jlimit(0, W - 1, xo)];
-            int at = x - blur;
-            if (at >= 0 && at < W)
-                row[(size_t)at] = acc / (float)(2 * blur);
-        }
         float uy = (float)y / sc;
         for (int x = 0; x < W; x++) {
             float ux = (float)x / sc;
@@ -418,28 +423,30 @@ juce::Image renderPanelFace(float w, float h, float sc, const std::vector<juce::
                 bd.setPixelColour(x, y, juce::Colour(0xff040405));
                 continue;
             }
-            /* the light: brightest at the upper left, falling off; a faint sheen across */
+            /* the light: a lamp up to the left, falling off; its sheen showing only in a soft patch */
             float lx = ux / w, ly = uy / h;
-            float light = 1.0f - 0.32f * std::sqrt(lx * lx * 0.6f + ly * ly);
-            float sheen = 0.010f * std::exp(-std::pow((lx * 0.8f + ly - 0.55f) * 3.0f, 2.0f));
-            float grain = row[(size_t)x] * 4.5f + (h01(x, y, 17u) - 0.5f) * 0.6f;   /* streaks, and the sand under them */
-            float mottle = (fbm(ux * 0.012f, uy * 0.012f, 404u, 3) - 0.5f) * 0.012f;   /* (anodising is never quite even) */
-            float v = (0.062f + mottle) * light + sheen + grain * 0.0062f;
-            /* where hands go: the grain polished flatter, a little lighter */
+            float light = 1.0f - 0.30f * std::sqrt(lx * lx * 0.6f + ly * ly);
+            float sheen = 0.022f * std::exp(-std::pow((lx - 0.30f) * 2.6f, 2.0f) - std::pow((ly - 0.18f) * 3.2f, 2.0f));
+            /* the powder coat: a fine orange peel (two scales of soft bumps) and the sand under it */
+            float peel = (fbm(ux * 0.55f, uy * 0.55f, 77u, 2) - 0.5f) * 0.6f + (vnoise(ux * 1.6f, uy * 1.6f, 78u) - 0.5f) * 0.4f;
+            float sand = (h01(x, y, 17u) - 0.5f);
+            float mottle = (fbm(ux * 0.010f, uy * 0.010f, 404u, 3) - 0.5f);   /* (never quite even) */
+            float v = (1.0f + 0.06f * mottle) * light + peel * 0.05f + sand * 0.035f;
+            /* where hands go: the coat polished smoother, a touch darker and glossier */
             float wear = wg.at(ux, uy);
             float wn = fbm(ux * 0.05f, uy * 0.05f, 55u, 3);
-            v += wear * (0.010f + 0.012f * wn) - wear * grain * 0.002f;
-            /* the edge: the anodising rubbed through to the bright metal at the corners and along the rim */
+            v += wear * (0.05f + 0.05f * wn) - wear * peel * 0.03f;
+            /* the tobacco-brown coat */
+            float r = 0.165f * v + sheen, g = 0.125f * v + sheen * 1.02f, b = 0.090f * v + sheen * 0.9f;
+            /* the edge: the coat chipped through to the bare metal at the corners and along the rim */
             float rim = smooth(-4.0f * sc, 0.0f, dist);
-            float rub = rim * smooth(0.45f, 0.75f, fbm(ux * 0.08f, uy * 0.08f, 812u, 4));
-            float r = v, g = v * 1.005f, b = v * 1.035f;
-            r += rub * 0.30f;
-            g += rub * 0.30f;
-            b += rub * 0.31f;
-            /* the edge's bevel */
+            float rub = rim * smooth(0.5f, 0.78f, fbm(ux * 0.08f, uy * 0.08f, 812u, 4));
+            r += rub * 0.34f;
+            g += rub * 0.34f;
+            b += rub * 0.33f;
             r += rim * 0.05f * (1.0f - ly);
             g += rim * 0.05f * (1.0f - ly);
-            b += rim * 0.055f * (1.0f - ly);
+            b += rim * 0.045f * (1.0f - ly);
             float aa = clamp01(0.5f - dist);
             bd.setPixelColour(x, y, juce::Colour::fromFloatRGBA(clamp01(r) * aa + 0.016f * (1.0f - aa), clamp01(g) * aa + 0.016f * (1.0f - aa),
                                                                 clamp01(b) * aa + 0.018f * (1.0f - aa), 1.0f));
