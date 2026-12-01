@@ -2,7 +2,6 @@
  * Copyright (C) 2026 swtdr34mz (HARTERMIST) */
 #include "Look.h"
 #include "BinaryData.h"
-#include <map>
 
 namespace hmui
 {
@@ -18,9 +17,9 @@ static Store &get()
 {
     if (store == nullptr) {
         store = new Store();
-        store->t[0] = juce::Typeface::createSystemTypefaceFor(BinaryData::FiraSansSemiBold_ttf, BinaryData::FiraSansSemiBold_ttfSize);
-        store->t[1] = juce::Typeface::createSystemTypefaceFor(BinaryData::FiraSansBold_ttf, BinaryData::FiraSansBold_ttfSize);
-        store->t[2] = juce::Typeface::createSystemTypefaceFor(BinaryData::FiraSansExtraBold_ttf, BinaryData::FiraSansExtraBold_ttfSize);
+        store->t[0] = juce::Typeface::createSystemTypefaceFor(BinaryData::BarlowCondensedSemiBold_ttf, BinaryData::BarlowCondensedSemiBold_ttfSize);
+        store->t[1] = juce::Typeface::createSystemTypefaceFor(BinaryData::BarlowCondensedBold_ttf, BinaryData::BarlowCondensedBold_ttfSize);
+        store->t[2] = juce::Typeface::createSystemTypefaceFor(BinaryData::BarlowCondensedBlackItalic_ttf, BinaryData::BarlowCondensedBlackItalic_ttfSize);
         store->t[3] = juce::Typeface::createSystemTypefaceFor(BinaryData::AnonymousProBold_ttf, BinaryData::AnonymousProBold_ttfSize);
         store->tag = juce::ImageFileFormat::loadFrom(BinaryData::swtdr34mztag_png, BinaryData::swtdr34mztag_pngSize);
     }
@@ -40,16 +39,16 @@ Look::Look()
 {
     using namespace juce;
     setColour(ResizableWindow::backgroundColourId, col::panel);
-    setColour(PopupMenu::backgroundColourId, Colour(0xff1a1b1e));
+    setColour(PopupMenu::backgroundColourId, Colour(0xff211a13));
     setColour(PopupMenu::textColourId, col::legend);
-    setColour(PopupMenu::highlightedBackgroundColourId, Colour(0xffc2283a));
+    setColour(PopupMenu::highlightedBackgroundColourId, Colour(0xff9a5f22));
     setColour(PopupMenu::highlightedTextColourId, Colours::white);
     setColour(PopupMenu::headerTextColourId, col::dim);
-    setColour(AlertWindow::backgroundColourId, Colour(0xff1a1b1e));
+    setColour(AlertWindow::backgroundColourId, Colour(0xff211a13));
     setColour(AlertWindow::textColourId, col::legend);
     setColour(TextEditor::backgroundColourId, Colour(0xff0b0b0c));
     setColour(TextEditor::textColourId, col::legend);
-    setColour(TextButton::buttonColourId, Colour(0xff2a2b2e));
+    setColour(TextButton::buttonColourId, Colour(0xff3d3226));
 }
 juce::Typeface::Ptr Look::getTypefaceForFont(const juce::Font &) { return get().t[0]; }
 void Look::drawPopupMenuBackground(juce::Graphics &g, int w, int h)
@@ -60,143 +59,45 @@ void Look::drawPopupMenuBackground(juce::Graphics &g, int w, int h)
 }
 
 /* ------------------------------------------------------------------------- the letters --- */
-/* each glyph on a grid 6 high: M moves, L draws, Z closes, D a dot; its width after the colon */
-static const std::map<juce::juce_wchar, const char *> &glyphs()
+/* the panel's legends: Barlow Condensed (SIL OFL, fonts/), filled; h is the capitals' height (Barlow's capitals are
+ * 0.7 of its em), tracking in em, as a printer spaces them */
+static constexpr float CAP = 0.70f;
+static juce::GlyphArrangement arrange(const juce::String &text, float h, Face f, float tracking)
 {
-    static const std::map<juce::juce_wchar, const char *> g = {
-        {'A', "4:M0,6 L0,0 L4,0 L4,6 M0,3.3 L4,3.3"},
-        {'B', "4:M0,6 L0,0 L3.4,0 L3.4,2.9 M0,2.9 L4,2.9 L4,6 L0,6"},
-        {'C', "4:M4,0 L0,0 L0,6 L4,6"},
-        {'D', "4:M0,0 L3,0 L4,1.1 L4,4.9 L3,6 L0,6 Z"},
-        {'E', "4:M4,0 L0,0 L0,6 L4,6 M0,3 L3.2,3"},
-        {'F', "4:M4,0 L0,0 L0,6 M0,3 L3.2,3"},
-        {'G', "4:M4,0 L0,0 L0,6 L4,6 L4,3.2 L2.2,3.2"},
-        {'H', "4:M0,0 L0,6 M4,0 L4,6 M0,3 L4,3"},
-        {'I', "0:M0,0 L0,6"},
-        {'J', "4:M4,0 L4,6 L0,6 L0,4.2"},
-        {'K', "4:M0,0 L0,6 M4,0 L1.2,3 L4,6 M0,3 L1.2,3"},
-        {'L', "4:M0,0 L0,6 L4,6"},
-        {'M', "5:M0,6 L0,0 L5,0 L5,6 M2.5,0 L2.5,4.4"},
-        {'N', "4:M0,6 L0,0 L4,6 L4,0"},
-        {'O', "4:M0,0 L4,0 L4,6 L0,6 Z"},
-        {'P', "4:M0,6 L0,0 L4,0 L4,3.2 L0,3.2"},
-        {'Q', "4:M0,0 L4,0 L4,6 L0,6 Z M2.6,4.4 L4,6"},
-        {'R', "4:M0,6 L0,0 L4,0 L4,3.2 L0,3.2 M2.2,3.2 L4,6"},
-        {'S', "4:M4,0 L0,0 L0,3 L4,3 L4,6 L0,6"},
-        {'T', "4:M0,0 L4,0 M2,0 L2,6"},
-        {'U', "4:M0,0 L0,6 L4,6 L4,0"},
-        {'V', "4:M0,0 L2,6 L4,0"},
-        {'W', "5:M0,0 L0,6 L5,6 L5,0 M2.5,6 L2.5,1.6"},
-        {'X', "4:M0,0 L4,6 M4,0 L0,6"},
-        {'Y', "4:M0,0 L2,3 L4,0 M2,3 L2,6"},
-        {'Z', "4:M0,0 L4,0 L0,6 L4,6"},
-        {'0', "4:M0,0 L4,0 L4,6 L0,6 Z"},
-        {'1', "2.4:M0,1.2 L1.6,0 L1.6,6"},
-        {'2', "4:M0,0 L4,0 L4,3 L0,3 L0,6 L4,6"},
-        {'3', "4:M0,0 L4,0 L4,6 L0,6 M1,3 L4,3"},
-        {'4', "4:M0,0 L0,3.6 L4,3.6 M3,1.6 L3,6"},
-        {'5', "4:M4,0 L0,0 L0,3 L4,3 L4,6 L0,6"},
-        {'6', "4:M4,0 L0,0 L0,6 L4,6 L4,3 L0,3"},
-        {'7', "4:M0,0 L4,0 L4,6"},
-        {'8', "4:M0,0 L4,0 L4,6 L0,6 Z M0,3 L4,3"},
-        {'9', "4:M4,3 L0,3 L0,0 L4,0 L4,6 L0,6"},
-        {'/', "3:M0,6 L3,0"},
-        {'.', "0:D0,6"},
-        {'-', "3:M0,3 L3,3"},
-        {'+', "4:M0,3 L4,3 M2,1 L2,5"},
-        {'<', "3:M3,0.5 L0,3 L3,5.5"},
-        {'>', "3:M0,0.5 L3,3 L0,5.5"},
-        {' ', "2.4:"},
-    };
-    return g;
+    juce::GlyphArrangement ga;
+    auto fn = font(f, h / CAP).withExtraKerningFactor(tracking);
+    ga.addLineOfText(fn, text, 0.0f, 0.0f);
+    return ga;
 }
-
-static void addGlyph(juce::Path &p, const char *def, float x0, float s, float &adv)
+float legendWidth(const juce::String &text, float h, Face f, float tracking)
 {
-    const char *c = std::strchr(def, ':');
-    adv = (float)std::atof(def);
-    if (c == nullptr)
-        return;
-    c++;
-    juce::Path q;
-    bool open = false;
-    while (*c) {
-        char op = *c;
-        if (op == ' ') {
-            c++;
-            continue;
-        }
-        if (op == 'Z') {
-            q.closeSubPath();
-            open = false;
-            c++;
-            continue;
-        }
-        float x = (float)std::atof(c + 1);
-        const char *comma = std::strchr(c, ',');
-        float y = (float)std::atof(comma + 1);
-        const char *nx = comma + 1;
-        while (*nx && *nx != ' ')
-            nx++;
-        c = nx;
-        juce::Point<float> pt(x0 + x * s, y * s);
-        if (op == 'M' || op == 'D') {
-            q.startNewSubPath(pt);
-            if (op == 'D')
-                q.lineTo(pt.translated(0.01f, 0.0f));
-            open = true;
-        } else if (op == 'L' && open)
-            q.lineTo(pt);
-    }
-    p.addPath(q.createPathWithRoundedCorners(s * 0.85f));
+    auto ga = arrange(text, h, f, tracking);
+    if (ga.getNumGlyphs() == 0)
+        return 0.0f;
+    auto b = ga.getBoundingBox(0, -1, true);
+    return b.getWidth();
 }
-
-juce::Path technoPath(const juce::String &text, float h, float spacing)
+juce::Path legendPath(const juce::String &text, float h, Face f, float tracking)
 {
+    auto ga = arrange(text, h, f, tracking);
     juce::Path p;
-    const float s = h / 6.0f;
-    float x = 0.0f;
-    auto &G = glyphs();
-    for (auto ch : text.toUpperCase()) {
-        auto it = G.find(ch);
-        if (it == G.end())
-            it = G.find(' ');
-        float adv = 0.0f;
-        addGlyph(p, it->second, x, s, adv);
-        x += (adv + 1.0f + spacing * 4.0f) * s;
-    }
+    ga.createPath(p);
+    /* (the baseline at y = 0: moved so the capitals stand from 0 to h, the left edge at x = 0) */
+    auto b = ga.getNumGlyphs() ? ga.getBoundingBox(0, -1, true) : juce::Rectangle<float>();
+    p.applyTransform(juce::AffineTransform::translation(-b.getX(), h));
     return p;
 }
-
-float technoWidth(const juce::String &text, float h, float spacing)
+void drawLegend(juce::Graphics &g, const juce::String &text, juce::Point<float> c, float h, Face f, float tracking)
 {
-    const float s = h / 6.0f;
-    float x = 0.0f;
-    auto &G = glyphs();
-    for (auto ch : text.toUpperCase()) {
-        auto it = G.find(ch);
-        if (it == G.end())
-            it = G.find(' ');
-        x += ((float)std::atof(it->second) + 1.0f + spacing * 4.0f) * s;
-    }
-    return juce::jmax(0.0f, x - (1.0f + spacing * 4.0f) * s);
+    auto p = legendPath(text, h, f, tracking);
+    p.applyTransform(juce::AffineTransform::translation(c.x - legendWidth(text, h, f, tracking) * 0.5f, c.y - h * 0.5f));
+    g.fillPath(p);
 }
-
-static void strokeTechno(juce::Graphics &g, juce::Path p, float h, float stroke)
+void drawLegendLeft(juce::Graphics &g, const juce::String &text, juce::Point<float> c, float h, Face f, float tracking)
 {
-    g.strokePath(p, juce::PathStrokeType(stroke > 0.0f ? stroke : h / 6.5f, juce::PathStrokeType::curved, juce::PathStrokeType::rounded));
-}
-void drawTechno(juce::Graphics &g, const juce::String &text, juce::Point<float> c, float h, float stroke, float spacing)
-{
-    auto p = technoPath(text, h, spacing);
-    p.applyTransform(juce::AffineTransform::translation(c.x - technoWidth(text, h, spacing) * 0.5f, c.y - h * 0.5f));
-    strokeTechno(g, p, h, stroke);
-}
-void drawTechnoLeft(juce::Graphics &g, const juce::String &text, juce::Point<float> c, float h, float stroke, float spacing)
-{
-    auto p = technoPath(text, h, spacing);
+    auto p = legendPath(text, h, f, tracking);
     p.applyTransform(juce::AffineTransform::translation(c.x, c.y - h * 0.5f));
-    strokeTechno(g, p, h, stroke);
+    g.fillPath(p);
 }
 
 /* ------------------------------------------------------------------------- the panel --- */
@@ -230,7 +131,7 @@ void drawScrew(juce::Graphics &g, juce::Point<float> c, float r, float angle)
     g.setColour(Colours::black.withAlpha(0.6f));
     g.fillEllipse(Rectangle<float>(2.4f * r, 2.4f * r).withCentre(c.translated(0.5f, 0.9f)));
     /* a black pan head: domed, its light from the upper left */
-    g.setGradientFill(ColourGradient(Colour(0xff4a4a4e), c.x - r * 0.5f, c.y - r * 0.6f, Colour(0xff060607), c.x + r * 0.7f, c.y + r * 0.8f, true));
+    g.setGradientFill(ColourGradient(Colour(0xffc9c6bc), c.x - r * 0.5f, c.y - r * 0.6f, Colour(0xff3c3b36), c.x + r * 0.7f, c.y + r * 0.8f, true));
     g.fillEllipse(Rectangle<float>(2 * r, 2 * r).withCentre(c));
     g.setColour(Colours::white.withAlpha(0.25f));
     g.fillEllipse(Rectangle<float>(r * 0.7f, r * 0.45f).withCentre(c.translated(-r * 0.35f, -r * 0.45f)));
@@ -238,19 +139,11 @@ void drawScrew(juce::Graphics &g, juce::Point<float> c, float r, float angle)
         auto p0 = c.getPointOnCircumference(r * 0.62f, a), p1 = c.getPointOnCircumference(r * 0.62f, a + MathConstants<float>::pi);
         g.setColour(Colours::white.withAlpha(0.18f));
         g.drawLine(Line<float>(p0, p1).withShortenedStart(0.0f), r * 0.3f);
-        g.setColour(Colour(0xff020202));
+        g.setColour(Colour(0xff1a1915));
         g.drawLine(Line<float>(p0.translated(-0.3f, -0.3f), p1.translated(-0.3f, -0.3f)), r * 0.26f);
     }
     g.setColour(Colours::black);
     g.drawEllipse(Rectangle<float>(2 * r, 2 * r).withCentre(c), 0.7f);
-}
-
-void drawInvLabel(juce::Graphics &g, juce::Rectangle<float> r, const juce::String &text, float h)
-{
-    g.setColour(col::plate);
-    g.fillRoundedRectangle(r, 2.5f);
-    g.setColour(juce::Colour(0xff141416));
-    drawTechno(g, text, r.getCentre(), h);
 }
 
 /* ------------------------------------------------------------------------- the knob --- */
@@ -394,6 +287,6 @@ void drawTag(juce::Graphics &g, juce::Rectangle<float> r)
 {
     auto &img = get().tag;
     if (img.isValid())
-        g.drawImage(img, r, juce::RectanglePlacement::xLeft | juce::RectanglePlacement::yMid);
+        g.drawImage(img, r, juce::RectanglePlacement::xRight | juce::RectanglePlacement::yMid);
 }
 } // namespace hmui

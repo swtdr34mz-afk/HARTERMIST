@@ -1,11 +1,9 @@
 /* SPDX-License-Identifier: MPL-2.0
  * Copyright (C) 2026 swtdr34mz (HARTERMIST) */
-/* The look of an Artemis: a black anodised panel with white legends and white section lines (rounded at their
- * corners, dashed where a section sits inside another), black knurled knobs under brushed aluminium caps, long
- * black slots with white ladder rungs between them and round black caps, white domed buttons that light red, small
- * white-on-black labels turned inside out where a button has one, a light grey plate under MASTER and SPREAD, a small
- * blue-white OLED. The legends in a squared, rounded technical letter (drawn here as strokes, not a font), the
- * screen's text in Anonymous Pro (SIL OFL, fonts/). */
+/* The look of HARTERMIST: its own. A tobacco-brown panel in a fine powder coat, the sections set in it as darker inset
+ * plates, cream legends in Barlow Condensed with amber marks; knobs with a dark knurled skirt under a champagne cap,
+ * long slots with a printed scale beside them and square-shouldered slider caps, ivory buttons that light amber, an
+ * amber screen. The screen's small text in Anonymous Pro (both fonts SIL OFL, fonts/). */
 #pragma once
 #include <juce_audio_utils/juce_audio_utils.h>
 #include <vector>
@@ -14,8 +12,8 @@ namespace hmui
 {
 namespace col
 {
-const juce::Colour panel{0xff141416}, legend{0xffe9e9e6}, dim{0xff8c8c88}, plate{0xffd9d9d6}, red{0xffff2f45},
-    oledBg{0xff02040a}, oled{0xffd6ecff}, oledDim{0xff3b5268}, modArc{0xff39c6ff};
+const juce::Colour panel{0xff2a2117}, legend{0xffeae0c6}, dim{0xff9a9480}, plate{0xff1e1811}, red{0xffe8963a},
+    accent{0xffe8963a}, oledBg{0xff070502}, oled{0xffffb54a}, oledDim{0xff5e3f14}, modArc{0xff6fd0c8};
 }
 
 enum class Face { label, bold, heavy, mono };
@@ -37,18 +35,15 @@ public:
     void drawPopupMenuBackground(juce::Graphics &, int w, int h) override;
 };
 
-/* the panel's letters: squared strokes with rounded corners. h: the capitals' height; w: the stroke (0: h / 7) */
-juce::Path technoPath(const juce::String &text, float h, float spacing = 0.32f);
-float technoWidth(const juce::String &text, float h, float spacing = 0.32f);
-void drawTechno(juce::Graphics &, const juce::String &text, juce::Point<float> centre, float h, float stroke = 0.0f,
-                float spacing = 0.32f);
-void drawTechnoLeft(juce::Graphics &, const juce::String &text, juce::Point<float> leftCentre, float h, float stroke = 0.0f,
-                    float spacing = 0.32f);
+/* the panel's legends (Barlow Condensed, filled): h the capitals' height; centred on c, or c their left middle */
+float legendWidth(const juce::String &text, float h, Face f = Face::bold, float tracking = 0.04f);
+juce::Path legendPath(const juce::String &text, float h, Face f = Face::bold, float tracking = 0.04f);
+void drawLegend(juce::Graphics &, const juce::String &text, juce::Point<float> c, float h, Face f = Face::bold, float tracking = 0.04f);
+void drawLegendLeft(juce::Graphics &, const juce::String &text, juce::Point<float> c, float h, Face f = Face::bold,
+                    float tracking = 0.04f);
 
 void drawPanel(juce::Graphics &, juce::Rectangle<float> r, float sc);
 void drawScrew(juce::Graphics &, juce::Point<float> c, float r, float angle = 0.0f);
-/* a label turned inside out: a white plate, the letters cut out of it */
-void drawInvLabel(juce::Graphics &, juce::Rectangle<float> r, const juce::String &text, float h);
 
 /* a knob in r (square): pos 0..1; kinds: 0 small, 1 big, 2 the encoder (endless) */
 void drawKnobBody(juce::Graphics &, juce::Rectangle<float> r, int kind);

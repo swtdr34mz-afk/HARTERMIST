@@ -4,6 +4,12 @@ The newest first. To release a new version: raise the number in VERSION and put 
 "## <the new number>". After the merge into main the release is made by itself (auto-release.yml), the
 downloads are built into it, and the website and the Discord post follow.
 
+## 1.5.0
+- New panel, HARTERMIST's own: tobacco-brown powder coat, sections on inset plates, new section order (control block on the left, OUTPUT over ENV on the right)
+- New lettering: Barlow Condensed for all legends and the logo (replaces the old squared stroke letters)
+- Champagne knob caps, square-shouldered slider caps with a printed scale, ivory buttons that light amber, amber screen
+- SWTDR34MZ tag moved to the bottom right
+
 ## 1.4.3
 - Fix: with SPREAD up, sounds no longer lean to the left or wander from left to right. A single note now sits in the middle and the next ones go right and left in turn; MONO sits in the middle. (Thanks MichealW WA for the report on the other synths - HARTERMIST had the same thing.)
 

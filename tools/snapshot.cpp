@@ -7,6 +7,7 @@
 
 int main(int argc, char **argv)
 {
+    std::setvbuf(stdout, nullptr, _IONBF, 0);
     juce::ScopedJuceInitialiser_GUI gui;
     juce::String out = argc > 1 ? argv[1] : "shot.png";
     float scale = argc > 2 ? (float)std::atof(argv[2]) : 1.0f;
@@ -53,6 +54,7 @@ int main(int argc, char **argv)
         juce::ModifierKeys right(juce::ModifierKeys::rightButtonModifier);
         int n = 0;
         for (auto *c : ed->getChildren())
+            if (dynamic_cast<HartermistPanel *>(c) != nullptr)
             for (auto *k : c->getChildren()) {
                 auto pos = k->getLocalBounds().getCentre().toFloat();
                 auto t = juce::Time::getCurrentTime();
@@ -72,7 +74,11 @@ int main(int argc, char **argv)
             }
         std::printf("right-click test: %d controls, %d parameters changed\n", n, changed);
         /* and a left drag still moves a knob */
-        auto *k0 = ed->getChildren()[0]->getChildren()[0];
+        juce::Component *pan = nullptr;
+        for (auto *c : ed->getChildren())
+            if (dynamic_cast<HartermistPanel *>(c) != nullptr)
+                pan = c;
+        auto *k0 = pan->getChildren()[0];
         float v0 = proc.param(hm::P_L1_FADE)->getValue();
         auto pos = k0->getLocalBounds().getCentre().toFloat();
         auto t = juce::Time::getCurrentTime();

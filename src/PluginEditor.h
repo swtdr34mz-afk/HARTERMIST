@@ -1,9 +1,9 @@
 /* SPDX-License-Identifier: MPL-2.0
  * Copyright (C) 2026 swtdr34mz (HARTERMIST) */
-/* The editor: the Artemis' front panel, as its photographs show it (1780 x 900, scaled to the window: drag the
- * corner). LFO 1 and LFO 2, the VCO with its WAVE ring, the VCF with HIGH PASS, ENV (its sliders the filter's, or with
- * VCA the VCA's), MASTER and SPREAD on their plate, the screen and its encoder, the transport, MENU and SAVE, the
- * effect pages and SEQ over the five sliders that work whichever page is chosen.
+/* The editor: HARTERMIST's own panel (1780 x 900, scaled to the window: drag the corner). Left to right: the control
+ * block (the name, the screen and its encoder, the transport, MENU and SAVE, the
+ * effect pages and SEQ over the five sliders that work whichever page is chosen), LFO 1 and 2, the VCO round its
+ * WAVE knob, the VCF with HIGH PASS, OUTPUT (MASTER, SPREAD) over ENV (its sliders the filter's, or with VCA the VCA's).
  *
  * The screen as on the Artemis: the program, the value of a control while it moves, an effect page's algorithm and
  * its five sliders, the arpeggiator's and the sequencer's, REC's steps. The encoder turns through what the screen

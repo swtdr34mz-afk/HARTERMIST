@@ -62,9 +62,9 @@ juce_add_plugin(Hartermist
     MICROPHONE_PERMISSION_ENABLED FALSE)
 
 juce_add_binary_data(HartermistData SOURCES
-    fonts/FiraSans-SemiBold.ttf
-    fonts/FiraSans-Bold.ttf
-    fonts/FiraSans-ExtraBold.ttf
+    fonts/BarlowCondensed-SemiBold.ttf
+    fonts/BarlowCondensed-Bold.ttf
+    fonts/BarlowCondensed-BlackItalic.ttf
     fonts/AnonymousPro-Bold.ttf
     res/swtdr34mz-tag.png)
 

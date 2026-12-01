@@ -14,7 +14,20 @@ namespace
 {
 constexpr int P_MASTER = -2;                     /* (the MASTER knob: the global volume, not the program's) */
 /* the sliders' travel: the cap's centre at the top and at the bottom */
-constexpr float FT = 497.0f, FB = 711.0f, CAP = 36.0f;
+constexpr float FT = 497.0f, FB = 711.0f, CAP = 40.0f;
+/* HARTERMIST's own order, left to right: the control block (screen, transport, the five sliders), LFO, VCO, VCF, then
+ * OUTPUT over ENV. (The parts are placed by their x within their section: nx() moves a section to its place.) */
+inline float nx(float x) { return x >= 1370.0f ? x - 1359.0f : x + 395.0f; }
+/* the sections' plates, set into the panel */
+struct Plate {
+    float x0, y0, x1, y1;
+    const char *title;
+};
+const Plate PLATES[] = {{18, 182, 403, 770, nullptr}, {413, 60, 730, 770, "LFO 1"}, {740, 60, 1122, 770, "VCO"},
+                        {1132, 60, 1440, 770, "VCF"}, {1450, 60, 1745, 395, "OUTPUT"}, {1450, 405, 1745, 770, "ENV"}};
+/* the sliders' slots, where they now stand */
+const float SLOTS_OLD[] = {67, 133, 205, 280, 385, 458, 530, 603, 677, 783, 857, 930, 1002, 1103, 1180, 1255, 1328, 1435, 1508, 1580, 1655, 1727};
+constexpr float TITLE_H = 17.0f;
 
 juce::RangedAudioParameter *paramOf(HartermistProcessor &proc, int p)
 {
@@ -529,14 +542,14 @@ public:
             g.drawHorizontalLine((int)(bot.getY() - 1.0f), in.getX(), in.getRight());
             txt(lines[4], bot, 12.0f, Justification::centredLeft);
             txt(lines[5], bot, 12.0f, Justification::centredRight);
-            /* the big text: the panel's squared letters, as the Artemis' screen */
+            /* the big text: the panel's own letter */
             auto mid = in;
             float h = juce::jmin(mid.getHeight() * 0.62f, 30.0f);
-            float w = technoWidth(lines[3], h, 0.2f);
+            float w = legendWidth(lines[3], h, Face::bold, 0.06f);
             if (w > mid.getWidth() - 6.0f)
                 h *= (mid.getWidth() - 6.0f) / w;
             g.setColour(col::oled);
-            drawTechno(g, lines[3], mid.getCentre(), h, juce::jmax(1.6f, h / 6.0f), 0.2f);
+            drawLegend(g, lines[3], mid.getCentre(), h, Face::bold, 0.06f);
             return;
         }
     }
@@ -711,9 +724,9 @@ Panel::HartermistPanel(HartermistProcessor &p) : proc(p)
     setOpaque(true);
     setLookAndFeel(&look);
     build();
-    /* PHONE: the phone remote's QR code, beside the last-touched box under the name */
-    phone = proc.remote.makeButton(juce::Colour(0xffe6e6e2), juce::Colour(0xff121212), swtd::remote::Remote::Style::flat);
-    phone->setBounds(1074, 190, 90, 24);
+    /* PHONE: the phone remote's QR code, in OUTPUT under its knobs */
+    phone = proc.remote.makeButton(hmui::col::legend, juce::Colour(0xff1f1912), swtd::remote::Remote::Style::flat);
+    phone->setBounds(1553, 330, 90, 24);
     addAndMakeVisible(*phone);
     startTimerHz(30);
 }
@@ -1006,6 +1019,7 @@ void Panel::build()
     auto knob = [&](float x, float y, std::function<int()> which, float d, int kind = 0) {
         seed += 7919u;
         auto *k = add<Knob>(*this, std::move(which), kind, d, seed);
+        x = nx(x);
         float m = shadowMargin(d), f = d + 2.0f * m;
         k->setBounds(Rectangle<float>(f, f).withCentre({x + jitter(seed, 1) * 0.7f, y + jitter(seed, 2) * 0.7f}).toNearestInt());
         hot.push_back({x, y});
@@ -1014,6 +1028,7 @@ void Panel::build()
     auto fader = [&](float x, std::function<int()> which) {
         seed += 7919u;
         auto *f = add<Fader>(*this, std::move(which), seed);
+        x = nx(x);
         f->setBounds(Rectangle<float>(x - 45.0f, FT - 50.0f, 90.0f, FB - FT + 100.0f).toNearestInt());
         f->top0 = FT - 50.0f;
         hot.push_back({x, FB - 30.0f});
@@ -1022,6 +1037,7 @@ void Panel::build()
     auto button = [&](float x, float y, std::function<void()> press, std::function<float()> lit) {
         seed += 7919u;
         auto *b = add<Btn>(std::move(press), std::move(lit), seed);
+        x = nx(x);
         b->setBounds(Rectangle<float>(100.0f, 100.0f).withCentre({x + jitter(seed, 1) * 0.5f, y + jitter(seed, 2) * 0.5f}).toNearestInt());
         hot.push_back({x, y});
         return b;
@@ -1089,9 +1105,9 @@ void Panel::build()
     fader(930, P(P_F_ENV));
     fader(1002, P(P_FFM));
 
-    /* MASTER OUT */
-    knob(1150, 262, P(P_MASTER), 58);
-    knob(1293, 262, P(P_SPREAD), 58);
+    /* OUTPUT: MASTER, SPREAD */
+    knob(1130, 196, P(P_MASTER), 66);
+    knob(1270, 196, P(P_SPREAD), 66);
 
     /* ENV: the sliders the filter's, or (VCA lit) the VCA's; held: one shared (flashing) */
     {
@@ -1114,7 +1130,7 @@ void Panel::build()
     /* the screen, the encoder */
     {
         auto *o = add<Oled>(*this);
-        o->setBounds(1405, 198, 212, 112);
+        o->setBounds((int)nx(1405), 198, 212, 112);
         o->onClick = [this, o](const juce::MouseEvent &) {
             if (modSrc >= 0) {
                 modSrc = -1;
@@ -1179,111 +1195,68 @@ void Panel::build()
 void Panel::paintPrint(juce::Graphics &g)
 {
     using namespace juce;
-    const float LW = 2.4f, RR = 14.0f;
-    g.setColour(col::legend);
-    /* the sections' lines: a left side, the top, a right side, rounded where they meet */
-    auto frame = [&](float x0, float y0, float x1, float yb, bool left, bool right) {
-        Path p;
-        if (left) {
-            p.startNewSubPath(x0, yb);
-            p.lineTo(x0, y0 + RR);
-            p.quadraticTo(x0, y0, x0 + RR, y0);
-        } else
-            p.startNewSubPath(x0, y0);
-        if (right) {
-            p.lineTo(x1 - RR, y0);
-            p.quadraticTo(x1, y0, x1, y0 + RR);
-            p.lineTo(x1, yb);
-        } else
-            p.lineTo(x1, y0);
-        g.strokePath(p, PathStrokeType(LW, PathStrokeType::curved, PathStrokeType::rounded));
-    };
-    auto dashed = [&](Point<float> a, Point<float> b) {
-        Path p;
-        p.startNewSubPath(a);
-        p.lineTo(b);
-        const float d[2] = {10.0f, 7.0f};
-        PathStrokeType(LW).createDashedStroke(p, p, d, 2);
-        g.fillPath(p);
-    };
-    frame(18, 60, 335, 770, true, true);
-    frame(345, 60, 727, 770, true, true);
-    frame(738, 60, 1045, 770, true, false);
-    frame(1055, 405, 1350, 770, true, false);
-    g.drawLine(1377, 212, 1377, 770, LW);
-    g.drawLine(1762, 212, 1762, 770, LW);
-    dashed({178, 72}, {178, 382});
-    /* HIGH PASS: dashed, its corner rounded */
-    {
-        Path p;
-        p.startNewSubPath(745, 428);
-        p.lineTo(880, 428);
-        p.quadraticTo(895, 428, 895, 443);
-        p.lineTo(895, 770);
-        const float d[2] = {10.0f, 7.0f};
-        PathStrokeType(LW).createDashedStroke(p, p, d, 2);
-        g.fillPath(p);
-    }
-    /* the bottom: two long lines (the swtdr34mz tag where the maker's name would be) */
-    g.drawLine(445, 813, 1762, 813, LW);
-    g.drawLine(445, 836, 1762, 836, LW);
-    drawTag(g, {24.0f, 790.0f, 400.0f, 48.0f});
-
-    /* titles and legends */
-    const float LH = 11.5f, TH = 17.0f;
-    auto L = [&](const String &t, float x, float y, float h = 11.5f) {
+    /* (x in a section's own place: N(); legends Barlow Condensed, cream; marks amber) */
+    auto N = [](float x) { return nx(x); };
+    const float LH = 12.0f, SH = 10.0f;
+    auto L = [&](const String &t, float x, float y, float h = 12.0f) {
         g.setColour(col::legend);
-        drawTechno(g, t, {x, y}, h);
+        drawLegend(g, t, {N(x), y}, h, Face::bold, 0.06f);
     };
-    L("LFO 1", 97, 84, TH);
-    L("LFO 2", 245, 84, TH);
-    L("VCO", 535, 84, TH);
-    L("VCF", 900, 84, TH);
-    L("ENV", 1180, 430, TH);
+    auto title = [&](const String &t, float x, float y) {
+        g.setColour(col::accent);
+        g.fillRoundedRectangle(x - 12.0f, y - 8.5f, 4.0f, 17.0f, 1.0f);
+        g.setColour(col::legend);
+        drawLegendLeft(g, t, {x, y}, TITLE_H, Face::bold, 0.08f);
+    };
+    /* the sections' titles: on the left of each plate, an amber mark before them */
+    title("LFO 1", 435, 84);
+    title("LFO 2", 589, 84);
+    title("VCO", 762, 84);
+    title("VCF", 1154, 84);
+    title("OUTPUT", 1472, 84);
+    title("ENV", 1472, 429);
+    /* LFO 1 | LFO 2: a fine line between them */
+    g.setColour(col::legend.withAlpha(0.35f));
+    g.fillRect(N(178) - 0.75f, 70.0f, 1.5f, 400.0f);
+
+    /* LFO */
     L("FADE IN", 95, 222);
     L("XMOD", 240, 222);
     L("RATE", 95, 374);
     L("RATE", 240, 374);
-    drawInvLabel(g, {38.0f, 447.0f, 58.0f, 22.0f}, "1/2", LH);
+    L("1/2", 67, 458);
     L("WAV", 140, 458);
     L("WAV", 212, 458);
     L("SYNC", 284, 458);
-    /* the VCO's knobs */
-    L("OFF", 404, 101, 9.5f);
-    g.setColour(col::legend);
-    g.drawLine(404, 110, 404, 120, 2.0f);
+    L("VCO", 67, 755);
+    L("VCF", 133, 755);
+    L("WAVE", 205, 755);
+    L("PW", 280, 755);
+
+    /* VCO: SUB | OFF | NOISE, VCO1 | 1/2 | VCO2 around the two small knobs (a tick at the middle) */
     {
-        Path p = technoPath("SUB", 9.5f);
-        p.applyTransform(AffineTransform::translation(-technoWidth("SUB", 9.5f) * 0.5f, -4.75f).rotated(-1.0f).translated(368, 128));
-        g.strokePath(p, PathStrokeType(1.5f, PathStrokeType::curved, PathStrokeType::rounded));
-        Path q = technoPath("NOISE", 9.5f);
-        q.applyTransform(AffineTransform::translation(-technoWidth("NOISE", 9.5f) * 0.5f, -4.75f).rotated(1.0f).translated(446, 131));
-        g.strokePath(q, PathStrokeType(1.5f, PathStrokeType::curved, PathStrokeType::rounded));
+        auto around = [&](float kx, float ky, const char *left, const char *top, const char *right) {
+            g.setColour(col::legend);
+            float x = N(kx);
+            drawLegend(g, top, {x, ky - 47.0f}, SH, Face::bold, 0.06f);
+            g.fillRect(x - 0.9f, ky - 39.0f, 1.8f, 7.0f);
+            float wl = legendWidth(left, SH, Face::bold, 0.06f), wr = legendWidth(right, SH, Face::bold, 0.06f);
+            drawLegend(g, left, {x - 33.0f - wl * 0.5f, ky + 8.0f}, SH, Face::bold, 0.06f);
+            drawLegend(g, right, {x + 33.0f + wr * 0.5f, ky + 8.0f}, SH, Face::bold, 0.06f);
+        };
+        around(404, 158, "SUB", "OFF", "NOISE");
+        around(655, 155, "VCO1", "1/2", "VCO2");
     }
-    L("1/2", 655, 98, 9.5f);
-    g.setColour(col::legend);
-    g.drawLine(655, 107, 655, 117, 2.0f);
+    /* WAVE: a scale of dots round the big knob, the three waves at its ends and its middle */
     {
-        Path p = technoPath("VCO1", 9.5f);
-        p.applyTransform(AffineTransform::translation(-technoWidth("VCO1", 9.5f) * 0.5f, -4.75f).rotated(-1.45f).translated(617, 150));
-        g.strokePath(p, PathStrokeType(1.5f, PathStrokeType::curved, PathStrokeType::rounded));
-        Path q = technoPath("VCO2", 9.5f);
-        q.applyTransform(AffineTransform::translation(-technoWidth("VCO2", 9.5f) * 0.5f, -4.75f).rotated(1.45f).translated(693, 150));
-        g.strokePath(q, PathStrokeType(1.5f, PathStrokeType::curved, PathStrokeType::rounded));
-    }
-    /* the WAVE ring: two arcs (VCO 1 outside, VCO 2 inside), the waves along them: saw, square, triangle */
-    {
+        const Point<float> c(N(530), 297);
+        const float a0 = -2.42f, a1 = 2.42f;
         g.setColour(col::legend);
-        const Point<float> c(530, 300);
-        const float a0 = -2.45f, a1 = 2.45f;
-        for (float rr : {112.0f, 88.0f}) {
-            Path p;
-            p.addCentredArc(c.x, c.y, rr, rr, 0.0f, a0, a1, true);
-            g.strokePath(p, PathStrokeType(2.2f));
+        for (int i = 0; i <= 12; i++) {
+            float a = a0 + (a1 - a0) * (float)i / 12.0f;
+            float r = (i % 6 == 0) ? 2.6f : 1.6f;
+            g.fillEllipse(Rectangle<float>(2 * r, 2 * r).withCentre(c.getPointOnCircumference(66.0f, a)));
         }
-        /* the ends cut toward the knob */
-        for (float a : {a0, a1})
-            g.drawLine(juce::Line<float>(c.getPointOnCircumference(112.0f, a), c.getPointOnCircumference(62.0f, a)), 2.2f);
         auto wave = [&](int kind, Point<float> at, float s) {
             Path w;
             if (kind == 0) {                     /* the saw (falling) */
@@ -1302,108 +1275,87 @@ void Panel::paintPrint(juce::Graphics &g)
                 w.lineTo(at.x, at.y - s * 0.6f);
                 w.lineTo(at.x + s, at.y + s * 0.6f);
             }
-            g.strokePath(w, PathStrokeType(1.7f, PathStrokeType::curved, PathStrokeType::rounded));
+            g.strokePath(w, PathStrokeType(2.0f, PathStrokeType::curved, PathStrokeType::rounded));
         };
-        for (int ring = 0; ring < 2; ring++) {
-            float rr = ring ? 76.0f : 100.0f;
-            wave(0, c.getPointOnCircumference(rr, -2.05f), 7.0f);
-            wave(1, c.getPointOnCircumference(rr, 0.0f).translated(ring ? 0.0f : 12.0f, 0.0f), 7.0f);
-            wave(2, c.getPointOnCircumference(rr, 2.05f), 7.0f);
-        }
-        /* VCO1, VCO2 along their rings */
-        for (int ring = 0; ring < 2; ring++) {
-            const String t = ring ? "VCO2" : "VCO1";
-            float rr = ring ? 76.0f : 100.0f, a = ring ? -0.62f : -0.5f;
-            Path p = technoPath(t, 8.5f);
-            p.applyTransform(AffineTransform::translation(-technoWidth(t, 8.5f) * 0.5f, -4.25f).rotated(a).translated(c.getPointOnCircumference(rr, a)));
-            g.strokePath(p, PathStrokeType(1.4f, PathStrokeType::curved, PathStrokeType::rounded));
-        }
-        L("WAVE", 535, 404);
+        wave(0, c.getPointOnCircumference(86.0f, a0), 9.0f);
+        wave(1, c.getPointOnCircumference(84.0f, 0.0f), 9.0f);
+        wave(2, c.getPointOnCircumference(86.0f, a1), 9.0f);
+        L("WAVE", 530, 384);
     }
-    drawInvLabel(g, {358.0f, 447.0f, 66.0f, 22.0f}, "SYNC", LH);
-    drawInvLabel(g, {648.0f, 447.0f, 66.0f, 22.0f}, "ENV", LH);
+    L("SYNC", 390, 458);
+    L("ENV", 678, 458);
     const char *vl[5] = {"VCO2", "DTN", "GLD", "PW", "FM"};
     const float vx[5] = {385, 458, 530, 603, 677};
     for (int i = 0; i < 5; i++)
         L(vl[i], vx[i], 755);
-    L("VCO", 67, 755);
-    L("VCF", 133, 755);
-    L("WAVE", 205, 755);
-    L("PW", 280, 755);
+
     /* VCF */
     L("CUT", 830, 262);
     L("RES", 968, 341);
     L("12DB", 785, 370);
     L("TRK", 855, 370);
-    L("HIGH PASS", 820, 458);
-    drawInvLabel(g, {963.0f, 447.0f, 76.0f, 22.0f}, "NOISE", LH);
+    L("NOISE", 1000, 458);
     L("CUT", 783, 755);
     L("RES", 857, 755);
     L("ENV", 930, 755);
     L("FFM", 1002, 755);
-    /* the name, as a maker sets its own, and under it what it is */
+    /* HIGH PASS: its own small plate inside VCF */
     {
-        g.setColour(col::legend);
-        const String name = "HARTERMIST";
-        float h = 64.0f, w = technoWidth(name, h, 0.18f);
-        Path p = technoPath(name, h, 0.18f);
-        p.applyTransform(AffineTransform::translation(1412.0f - w * 0.5f, 72.0f));
-        g.strokePath(p, PathStrokeType(9.5f, PathStrokeType::curved, PathStrokeType::rounded));
-        drawTechno(g, "6 VOICE ANALOG SYNTHESIZER", {1412.0f, 175.0f}, 12.0f, 2.0f, 1.25f);
+        g.setColour(col::legend.withAlpha(0.35f));
+        g.drawRoundedRectangle(Rectangle<float>(N(748), 436.0f, 144.0f, 330.0f), 6.0f, 1.5f);
+        g.setColour(col::accent);
+        drawLegend(g, "HIGH PASS", {N(820), 458.0f}, LH, Face::bold, 0.08f);
     }
-    /* MASTER, SPREAD: their plate */
-    {
-        auto plate = Rectangle<float>(1073.0f, 272.0f, 287.0f, 103.0f);
-        g.setColour(Colours::black.withAlpha(0.5f));
-        g.fillRoundedRectangle(plate.translated(0.0f, 2.0f), 5.0f);
-        g.setColour(col::plate);
-        g.fillRoundedRectangle(plate, 5.0f);
-        g.setColour(Colour(0xff1a1a1c));
-        drawTechno(g, "MASTER", {1150.0f, 327.0f}, LH);
-        drawTechno(g, "SPREAD", {1293.0f, 327.0f}, LH);
-        g.fillRoundedRectangle(1198.0f, 304.0f, 10.0f, 4.0f, 1.5f);
-        g.fillRoundedRectangle(1212.0f, 304.0f, 10.0f, 4.0f, 1.5f);
-        g.setColour(Colour(0xff6a6a6a));
-        g.fillRoundedRectangle(1210.0f, 232.0f, 10.0f, 4.0f, 1.5f);
-        g.fillRoundedRectangle(1224.0f, 232.0f, 10.0f, 4.0f, 1.5f);
-    }
+
+    /* OUTPUT */
+    L("MASTER", 1130, 254);
+    L("SPREAD", 1270, 254);
     /* ENV */
-    g.setColour(col::legend);
     L("VCA", 1323, 458);
     const char *el[4] = {"A", "D", "S", "R"};
     const float ex[4] = {1103, 1180, 1255, 1328};
     for (int i = 0; i < 4; i++)
         L(el[i], ex[i], 755);
-    /* the right: the transport's symbols, MENU, SAVE; the pages' strip */
+
+    /* the control block: the name, the transport's symbols, MENU, SAVE, the pages */
     {
+        g.setColour(col::legend);
+        drawLegendLeft(g, "HARTERMIST", {36.0f, 104.0f}, 50.0f, Face::heavy, 0.02f);
+        g.setColour(col::accent);
+        g.fillRect(38.0f, 140.0f, 345.0f, 2.0f);
+        drawLegendLeft(g, "6/8 VOICE ANALOG POLYSYNTH", {38.0f, 160.0f}, 11.0f, Face::label, 0.28f);
+        g.setColour(col::legend);
         const float bx[5] = {1428, 1500, 1573, 1646, 1718};
         Path play;
-        play.addTriangle(bx[0] - 5, 332, bx[0] - 5, 344, bx[0] + 6, 338);
+        play.addTriangle(N(bx[0]) - 5, 332, N(bx[0]) - 5, 344, N(bx[0]) + 6, 338);
         g.fillPath(play);
-        g.fillRect(bx[1] - 5.0f, 333.0f, 10.0f, 10.0f);
-        g.fillEllipse(bx[2] - 5.0f, 333.0f, 10.0f, 10.0f);
+        g.fillRect(N(bx[1]) - 5.0f, 333.0f, 10.0f, 10.0f);
+        g.fillEllipse(N(bx[2]) - 5.0f, 333.0f, 10.0f, 10.0f);
         L("MENU", bx[3], 338);
         L("SAVE", bx[4], 338);
-        drawInvLabel(g, {1393.0f, 447.0f, 287.0f, 22.0f}, "", LH);
-        g.setColour(Colour(0xff141416));
         const char *pl[4] = {"DIST", "MOD", "DELAY", "REV"};
         for (int i = 0; i < 4; i++)
-            drawTechno(g, pl[i], {bx[i], 458.0f}, LH);
-        drawInvLabel(g, {1693.0f, 447.0f, 50.0f, 22.0f}, "SEQ", LH);
-        g.setColour(col::legend);
+            L(pl[i], bx[i], 458);
+        g.setColour(col::accent);
+        drawLegend(g, "SEQ", {N(bx[4]), 458.0f}, LH, Face::bold, 0.06f);
         const float sx[5] = {1435, 1508, 1580, 1655, 1727};
         for (int i = 0; i < 5; i++)
             L(String(i + 1), sx[i], 755);
     }
-    /* the sliders' slots and the rungs between the pairs */
-    {
-        const float xs[] = {67, 133, 205, 280, 385, 458, 530, 603, 677, 783, 857, 930, 1002, 1103, 1180, 1255, 1328, 1435, 1508, 1580, 1655, 1727};
-        (void)xs;
-        const float pairs[][2] = {{67, 133}, {205, 280}, {385, 458}, {530, 603}, {603, 677}, {783, 857}, {930, 1002},
-                                  {1103, 1180}, {1180, 1255}, {1255, 1328}, {1435, 1508}, {1508, 1580}, {1580, 1655}, {1655, 1727}};
-        for (auto &pr : pairs)
-            drawRungs(g, pr[0] + 11.0f, pr[1] - 11.0f, FT - 2.0f, FB + 2.0f, 9);
+    /* every slot's scale: ticks on its left, long at 0, 5 and 10 */
+    g.setColour(col::legend.withAlpha(0.8f));
+    for (float xo : SLOTS_OLD) {
+        float x = N(xo);
+        for (int i = 0; i <= 10; i++) {
+            float y = FB - (FB - FT) * (float)i / 10.0f;
+            bool big = i % 5 == 0;
+            g.fillRect(x - (big ? 22.0f : 18.0f), y - 0.75f, big ? 10.0f : 6.0f, 1.5f);
+        }
     }
+    /* the foot: what it is on the left, the maker's tag on the right */
+    g.setColour(col::dim);
+    drawLegendLeft(g, "ANALOG POLYPHONIC SYNTHESIZER", {36.0f, 822.0f}, 10.0f, Face::label, 0.3f);
+    drawTag(g, {1345.0f, 798.0f, 400.0f, 48.0f});
 }
 
 void Panel::paint(juce::Graphics &g)
@@ -1420,9 +1372,20 @@ void Panel::paint(juce::Graphics &g)
         {
             Graphics bg(background);
             bg.addTransform(T);
-            const float xs[] = {67, 133, 205, 280, 385, 458, 530, 603, 677, 783, 857, 930, 1002, 1103, 1180, 1255, 1328, 1435, 1508, 1580, 1655, 1727};
-            for (float x : xs)
-                drawSlotReal(bg, x, FT, FB);
+            /* the plates: set a little into the face, a shade darker, their upper edges in shadow, their lower ones lit */
+            for (auto &p : PLATES) {
+                auto r = Rectangle<float>(p.x0, p.y0, p.x1 - p.x0, p.y1 - p.y0);
+                bg.setColour(Colours::white.withAlpha(0.07f));
+                bg.drawRoundedRectangle(r.translated(0.6f, 1.2f), 9.0f, 1.4f);
+                bg.setColour(Colour(0xff0b0d08).withAlpha(0.36f));
+                bg.fillRoundedRectangle(r, 9.0f);
+                bg.setGradientFill(ColourGradient(Colours::black.withAlpha(0.38f), r.getX(), r.getY(), Colours::transparentBlack, r.getX(), r.getY() + 14.0f, false));
+                bg.fillRoundedRectangle(r.reduced(0.5f), 9.0f);
+                bg.setColour(Colours::black.withAlpha(0.55f));
+                bg.drawRoundedRectangle(r.reduced(0.5f), 9.0f, 1.2f);
+            }
+            for (float x : SLOTS_OLD)
+                drawSlotReal(bg, nx(x), FT, FB);
         }
         /* the print, worn where hands go */
         Image layer(Image::ARGB, background.getWidth(), background.getHeight(), true);
@@ -1450,9 +1413,9 @@ void Panel::paint(juce::Graphics &g)
             std::vector<Point<float>> fp;
             for (size_t i = 0; i < hot.size(); i += 5)
                 fp.push_back(hot[i] + Point<float>(jitter(0xF1u, (int)i) * 40.0f, 30.0f + jitter(0xF2u, (int)i) * 30.0f));
-            fp.push_back({1240.0f, 600.0f});
-            fp.push_back({300.0f, 240.0f});
-            fp.push_back({1550.0f, 560.0f});
+            fp.push_back({1635.0f, 600.0f});
+            fp.push_back({695.0f, 240.0f});
+            fp.push_back({190.0f, 560.0f});
             addFingerprints(background, sc, fp, 0xF1A6u);
         }
         {
@@ -1518,18 +1481,18 @@ void HartermistEditor::resized()
 /* the section zoom's sections: each frame and its name, as the panel's picture draws them */
 std::vector<szoom::Section> HartermistPanel::zoomSections()
 {
-    /* the frames (paintPrint) and their names (drawn centred, 17 high) */
+    /* the plates (paintPrint) and their titles (left on each, TITLE_H high) */
     struct S {
         float x0, y0, x1, y1;
         const char *t;
         float tx, ty;
     };
-    const S secs[] = {{18, 60, 335, 770, "LFO 1", 97, 84},   {18, 60, 335, 770, "LFO 2", 245, 84}, {345, 60, 727, 770, "VCO", 535, 84},
-                      {738, 60, 1045, 770, "VCF", 900, 84},  {1055, 405, 1350, 770, "ENV", 1180, 430}};
+    const S secs[] = {{413, 60, 730, 770, "LFO 1", 435, 84},   {413, 60, 730, 770, "LFO 2", 589, 84}, {740, 60, 1122, 770, "VCO", 762, 84},
+                      {1132, 60, 1440, 770, "VCF", 1154, 84},  {1450, 405, 1745, 770, "ENV", 1472, 429}, {1450, 60, 1745, 395, "OUTPUT", 1472, 84}};
     std::vector<szoom::Section> v;
     for (auto &s : secs) {
-        float w = technoWidth(s.t, 17.0f);
-        v.push_back({{s.x0, s.y0, s.x1 - s.x0, s.y1 - s.y0}, {s.tx - w * 0.5f - 4.0f, s.ty - 12.0f, w + 8.0f + 16.0f, 24.0f}});
+        float w = legendWidth(s.t, TITLE_H, Face::bold, 0.08f);
+        v.push_back({{s.x0, s.y0, s.x1 - s.x0, s.y1 - s.y0}, {s.tx - 14.0f, s.ty - 13.0f, w + 30.0f, 26.0f}});
     }
     return v;
 }
