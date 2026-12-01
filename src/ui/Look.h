@@ -1,9 +1,9 @@
 /* SPDX-License-Identifier: MPL-2.0
  * Copyright (C) 2026 swtdr34mz (HARTERMIST) */
-/* The look of HARTERMIST: its own. A tobacco-brown panel in a fine powder coat, the sections set in it as darker inset
- * plates, cream legends in Barlow Condensed with amber marks; knobs with a dark knurled skirt under a champagne cap,
- * long slots with a printed scale beside them and square-shouldered slider caps, ivory buttons that light amber, an
- * amber screen. The screen's small text in Anonymous Pro (both fonts SIL OFL, fonts/). */
+/* The look of HARTERMIST: a 90s car stereo. A matte black textured faceplate, the sections parted by fine grooves,
+ * small white print with orange marks, a chrome-lettered name; a wide backlit LCD (14-segment letters, the unlit ones
+ * faintly there, a voice analyser), black rubber keys with orange backlight, black knobs with a chrome rim and an
+ * orange line. Legends in Barlow, the screen's small text in Anonymous Pro (both SIL OFL, fonts/). */
 #pragma once
 #include <juce_audio_utils/juce_audio_utils.h>
 #include <vector>
@@ -12,8 +12,8 @@ namespace hmui
 {
 namespace col
 {
-const juce::Colour panel{0xff2a2117}, legend{0xffeae0c6}, dim{0xff9a9480}, plate{0xff1e1811}, red{0xffe8963a},
-    accent{0xffe8963a}, oledBg{0xff070502}, oled{0xffffb54a}, oledDim{0xff5e3f14}, modArc{0xff6fd0c8};
+const juce::Colour panel{0xff141416}, legend{0xffe8e8ea}, dim{0xff8a8a90}, plate{0xff1a1a1d}, red{0xffff7a1a},
+    accent{0xffff7a1a}, oledBg{0xff03080a}, oled{0xff7dfce6}, oledDim{0xff0f2a2a}, lcdIcon{0xffff8a2a}, modArc{0xffff4fa3};
 }
 
 enum class Face { label, bold, heavy, mono };
@@ -35,12 +35,17 @@ public:
     void drawPopupMenuBackground(juce::Graphics &, int w, int h) override;
 };
 
-/* the panel's legends (Barlow Condensed, filled): h the capitals' height; centred on c, or c their left middle */
+/* the panel's legends (Barlow, filled): h the capitals' height; centred on c, or c their left middle */
 float legendWidth(const juce::String &text, float h, Face f = Face::bold, float tracking = 0.04f);
 juce::Path legendPath(const juce::String &text, float h, Face f = Face::bold, float tracking = 0.04f);
 void drawLegend(juce::Graphics &, const juce::String &text, juce::Point<float> c, float h, Face f = Face::bold, float tracking = 0.04f);
 void drawLegendLeft(juce::Graphics &, const juce::String &text, juce::Point<float> c, float h, Face f = Face::bold,
                     float tracking = 0.04f);
+
+/* the LCD's 14-segment letters: h high, from leftTop; ghost: the unlit segments; cells: pad to this many (-1: as many
+ * as the text) */
+float segWidth(const juce::String &text, float h);
+void drawSeg(juce::Graphics &, const juce::String &text, juce::Point<float> leftTop, float h, juce::Colour on, juce::Colour ghost, int cells = -1);
 
 void drawPanel(juce::Graphics &, juce::Rectangle<float> r, float sc);
 void drawScrew(juce::Graphics &, juce::Point<float> c, float r, float angle = 0.0f);

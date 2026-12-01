@@ -23,7 +23,7 @@ struct Plate {
     float x0, y0, x1, y1;
     const char *title;
 };
-const Plate PLATES[] = {{18, 182, 403, 770, nullptr}, {413, 60, 730, 770, "LFO 1"}, {740, 60, 1122, 770, "VCO"},
+const Plate PLATES[] = {{18, 60, 403, 770, nullptr}, {413, 60, 730, 770, "LFO 1"}, {740, 60, 1122, 770, "VCO"},
                         {1132, 60, 1440, 770, "VCF"}, {1450, 60, 1745, 395, "OUTPUT"}, {1450, 405, 1745, 770, "ENV"}};
 /* the sliders' slots, where they now stand */
 const float SLOTS_OLD[] = {67, 133, 205, 280, 385, 458, 530, 603, 677, 783, 857, 930, 1002, 1103, 1180, 1255, 1328, 1435, 1508, 1580, 1655, 1727};
@@ -271,12 +271,14 @@ private:
             g.drawEllipse(Rectangle<float>(R * 0.11f, R * 0.11f).withCentre(p.translated(0.4f, 0.5f)), 0.5f);
             return;
         }
+        /* an orange line on the black cap, lit from inside (its glow round it) */
         float a = -2.42f + pos * 4.84f + angleOff;
-        auto p0 = c.getPointOnCircumference(R * 0.71f, a), p1 = c.getPointOnCircumference(R * 0.965f, a);
-        g.setColour(Colours::black.withAlpha(0.5f));
-        g.drawLine(juce::Line<float>(p0, p1).withShortenedStart(-0.3f), jmax(1.8f, d * 0.058f));
-        g.setColour(Colour::fromFloatRGBA(0.95f, 0.95f, 0.93f, paint_));
-        g.drawLine(juce::Line<float>(p0, p1), jmax(1.4f, d * 0.045f));
+        auto p0 = c.getPointOnCircumference(R * 0.26f, a), p1 = c.getPointOnCircumference(R * 0.56f, a);
+        float lw = jmax(1.5f, d * 0.05f);
+        g.setColour(Colour::fromFloatRGBA(1.0f, 0.45f, 0.08f, 0.25f * paint_));
+        g.drawLine(juce::Line<float>(p0, p1), lw * 2.6f);
+        g.setColour(Colour::fromFloatRGBA(1.0f, 0.55f + 0.1f * paint_, 0.15f, 1.0f));
+        g.drawLine(juce::Line<float>(p0, p1), lw);
     }
     Mover mv;
     int kind;
@@ -387,7 +389,12 @@ class Btn : public juce::Component, public Panel::Live
 {
 public:
     Btn(std::function<void()> press, std::function<float()> lit, uint32_t seed = 1) : onPress(std::move(press)), isLit(std::move(lit)), seed(seed) {}
-    bool hitTest(int x, int y) override { return getLocalBounds().toFloat().getCentre().getDistanceFrom({(float)x, (float)y}) <= 19.0f; }
+    bool hitTest(int x, int y) override
+    {
+        auto c = getLocalBounds().toFloat().getCentre();
+        return std::fabs((float)x - c.x) <= KW * 0.5f + 3.0f && std::fabs((float)y - c.y) <= KH * 0.5f + 3.0f;
+    }
+    static constexpr float KW = 48.0f, KH = 26.0f;
     std::function<void()> onLong;
     juce::RangedAudioParameter *param = nullptr;   /* (its parameter: a right click opens the host's menu for it) */
     void setPress(std::function<void()> f) { onPress = std::move(f); }
@@ -397,12 +404,11 @@ public:
         float sc = g.getInternalContext().getPhysicalPixelScaleFactor();
         if (off.isNull() || std::fabs(sc - imgScale) > 0.01f) {
             imgScale = sc;
-            off = renderButton(30.0f, seed, sc, false);
-            on = renderButton(30.0f, seed, sc, true);
+            off = renderKey(KW, KH, seed, sc, false);
+            on = renderKey(KW, KH, seed, sc, true);
         }
         auto place = [&](const juce::Image &im) {
-            float s = (float)im.getWidth() / sc;
-            return juce::Rectangle<float>(s, s).withCentre(c);
+            return juce::Rectangle<float>((float)im.getWidth() / sc, (float)im.getHeight() / sc).withCentre(c);
         };
         if (shown < 0.999f)
             g.drawImage(off, place(off), juce::RectanglePlacement::stretchToFit);
@@ -482,28 +488,58 @@ public:
     void poll() override
     {
         juce::StringArray s = compose();
-        if (s != lines) {
+        bool moved = false;
+        for (int v = 0; v < 8; v++) {
+            float lv = v < hm::NV ? juce::jlimit(0.0f, 1.0f, std::sqrt(panel.proc.voiceLevel[v].load()) * 1.6f) : 0.0f;
+            /* (quick up, slow down, as such analysers fall) */
+            float nv = lv > levels[(size_t)v] ? lv : levels[(size_t)v] * 0.86f;
+            if (std::fabs(nv - levels[(size_t)v]) > 0.01f) {
+                levels[(size_t)v] = nv;
+                moved = true;
+            }
+        }
+        if (s != lines || moved) {
             lines = s;
             repaint();
         }
     }
+    std::array<float, 8> levels{};
     void paint(juce::Graphics &g) override
     {
         using namespace juce;
         auto r = getLocalBounds().toFloat();
-        g.setColour(Colour(0xff0a0a0c));
-        g.fillRoundedRectangle(r, 4.0f);
-        auto glass = r.reduced(5.0f);
-        g.setColour(col::oledBg);
-        g.fillRect(glass);
+        /* the window: a chrome-edged bezel, the smoked glass, the backlit LCD under it */
+        g.setColour(Colours::black);
+        g.fillRoundedRectangle(r, 8.0f);
+        {
+            ColourGradient cg(Colour(0xffd8dbe0), r.getX(), r.getY(), Colour(0xff3a3d42), r.getX(), r.getBottom(), false);
+            cg.addColour(0.5, Colour(0xff7d8188));
+            g.setGradientFill(cg);
+            g.drawRoundedRectangle(r.reduced(1.0f), 8.0f, 1.6f);
+        }
+        auto glass = r.reduced(6.0f);
+        g.setGradientFill(ColourGradient(Colour(0xff061214), glass.getX(), glass.getY(), col::oledBg, glass.getX(), glass.getBottom(), false));
+        g.fillRoundedRectangle(glass, 5.0f);
         if (lines.size() < 1)
             return;
-        auto in = glass.reduced(7.0f, 5.0f);
+        auto in = glass.reduced(10.0f, 7.0f);
         const String kind = lines[0];
+        const Colour on = col::oled, ghost = col::oledDim, icon = col::lcdIcon;
+        /* (the small print in the glass: fixed icons, as such displays had them) */
         auto txt = [&](const String &s, Rectangle<float> a, float h, Justification j, Colour c = col::oled) {
             g.setColour(c);
-            g.setFont(font(Face::mono, h));
+            g.setFont(font(Face::bold, h));
             g.drawText(s, a, j, true);
+        };
+        /* segment text in a, left or right, at most a.getWidth() (narrowed by height if it must) */
+        auto seg = [&](const String &s, Rectangle<float> a, float h, bool right = false, int cells = -1) {
+            float w = segWidth(cells > 0 ? String::repeatedString("8", cells) : s, h);
+            if (w > a.getWidth() && w > 0.0f) {
+                h *= a.getWidth() / w;
+                w = a.getWidth();
+            }
+            float x = right ? a.getRight() - w : a.getX();
+            drawSeg(g, s, {x, a.getCentreY() - h * 0.5f}, h, on, ghost, cells);
         };
         struct Glass {
             Oled &o;
@@ -513,43 +549,65 @@ public:
         } glassOver{*this, g, glass};
         if (kind == "COLS") {
             /* an effect page / the arp / the sequencer: its title, then five columns over the sliders */
-            auto top = in.removeFromTop(17.0f);
-            txt(lines[1], top, 14.0f, Justification::centredLeft);
-            txt(lines[2], top, 12.0f, Justification::centredRight, col::oledDim.brighter(0.6f));
-            g.setColour(col::oledDim);
-            g.drawHorizontalLine((int)(top.getBottom() + 2.0f), in.getX(), in.getRight());
-            in.removeFromTop(5.0f);
+            auto top = in.removeFromTop(24.0f);
+            seg(lines[1], top.withTrimmedRight(70.0f), 15.0f);
+            txt(lines[2], top, 12.0f, Justification::centredRight, icon);
+            in.removeFromTop(6.0f);
             float cw = in.getWidth() / 5.0f;
             for (int i = 0; i < 5; i++) {
-                auto c = Rectangle<float>(in.getX() + cw * (float)i, in.getY(), cw, in.getHeight());
+                auto c = Rectangle<float>(in.getX() + cw * (float)i, in.getY(), cw, in.getHeight()).reduced(2.0f, 0.0f);
                 bool hi = lines[13] == String(i);
-                if (hi) {
-                    g.setColour(col::oled.withAlpha(0.18f));
-                    g.fillRect(c.reduced(1.0f, 0.0f));
-                }
-                txt(lines[3 + i], c.removeFromTop(c.getHeight() * 0.5f), 11.5f, Justification::centred, hi ? col::oled : col::oled.withAlpha(0.75f));
-                txt(lines[8 + i], c, 11.5f, Justification::centred);
+                g.setColour(hi ? icon : icon.withAlpha(0.35f));
+                g.drawRoundedRectangle(c.reduced(0.0f, 1.0f), 3.0f, 1.0f);
+                txt(lines[3 + i], c.removeFromTop(c.getHeight() * 0.42f), 11.0f, Justification::centred, hi ? icon : icon.withAlpha(0.8f));
+                auto v = c.reduced(4.0f, 6.0f);
+                float h = juce::jmin(16.0f, v.getHeight());
+                float w = segWidth(lines[8 + i], h);
+                if (w > v.getWidth())
+                    h *= v.getWidth() / w;
+                w = segWidth(lines[8 + i], h);
+                drawSeg(g, lines[8 + i], {v.getCentreX() - w * 0.5f, v.getCentreY() - h * 0.5f}, h, on, ghost);
             }
             return;
         }
         if (kind == "BIG") {
-            /* the main page, or a value: a small line, the big one, a small line */
-            auto top = in.removeFromTop(15.0f);
-            txt(lines[1], top, 12.0f, Justification::centredLeft, col::oledDim.brighter(0.7f));
-            txt(lines[2], top, 12.0f, Justification::centredRight, col::oledDim.brighter(0.7f));
-            auto bot = in.removeFromBottom(15.0f);
-            g.setColour(col::oledDim);
-            g.drawHorizontalLine((int)(bot.getY() - 1.0f), in.getX(), in.getRight());
-            txt(lines[4], bot, 12.0f, Justification::centredLeft);
-            txt(lines[5], bot, 12.0f, Justification::centredRight);
-            /* the big text: the panel's own letter */
-            auto mid = in;
-            float h = juce::jmin(mid.getHeight() * 0.62f, 30.0f);
-            float w = legendWidth(lines[3], h, Face::bold, 0.06f);
-            if (w > mid.getWidth() - 6.0f)
-                h *= (mid.getWidth() - 6.0f) / w;
-            g.setColour(col::oled);
-            drawLegend(g, lines[3], mid.getCentre(), h, Face::bold, 0.06f);
+            /* the icons' row; the big line; the second line; the voices' analyser */
+            auto top = in.removeFromTop(16.0f);
+            auto iconBox = [&](const String &t, Rectangle<float> a, bool lit) {
+                g.setColour(lit ? icon : ghost.brighter(0.4f));
+                g.drawRoundedRectangle(a.reduced(0.5f), 2.5f, 1.0f);
+                txt(t, a, 10.5f, Justification::centred, lit ? icon : ghost.brighter(0.4f));
+            };
+            float ix = top.getX();
+            for (auto *t : {"ARP", "SEQ", "REC", "PLAY"}) {
+                const String ts(t);
+                bool lit = (ts == "ARP" && panel.proc.value(P_ARP_ON)) || (ts == "SEQ" && panel.proc.value(P_SEQ_ON)) || (ts == "REC" && panel.proc.recOn.load()) ||
+                           (ts == "PLAY" && panel.proc.runningNow.load());
+                float w = ts.length() * 8.0f + 10.0f;
+                iconBox(ts, {ix, top.getY(), w, 15.0f}, lit);
+                ix += w + 5.0f;
+            }
+            txt(lines[1] + "  " + lines[2], top.withTrimmedLeft(ix - top.getX() + 4.0f), 11.0f, Justification::centredRight, icon);
+            in.removeFromTop(9.0f);
+            auto big = in.removeFromTop(44.0f);
+            seg(lines[3], big, 36.0f, false, 12);
+            in.removeFromTop(9.0f);
+            auto second = in.removeFromTop(22.0f);
+            /* the analyser: eight bars, one per voice (the right of the second line) */
+            auto an = second.removeFromRight(100.0f);
+            for (int v = 0; v < 8; v++) {
+                float lv = levels[(size_t)v];
+                auto bar = Rectangle<float>(an.getX() + (float)v * 12.5f, an.getY(), 9.0f, an.getHeight());
+                for (int k = 0; k < 6; k++) {
+                    auto cell = Rectangle<float>(bar.getX(), bar.getBottom() - (float)(k + 1) * 3.4f, bar.getWidth(), 2.4f);
+                    bool lit = lv * 6.0f > (float)k + 0.25f;
+                    g.setColour(lit ? (k >= 4 ? icon : on) : ghost);
+                    g.fillRect(cell);
+                }
+            }
+            seg(lines[4], second.withTrimmedRight(14.0f), 15.0f, false, 15);
+            if (lines.size() > 5 && lines[5].isNotEmpty())
+                txt(lines[5], in, 11.0f, Justification::centredLeft, icon);
             return;
         }
     }
@@ -558,10 +616,7 @@ public:
     void glass(juce::Graphics &g, juce::Rectangle<float> r)
     {
         using namespace juce;
-        g.setColour(Colours::black.withAlpha(0.10f));
-        for (float y = r.getY(); y < r.getBottom(); y += 1.0f)
-            g.fillRect(r.getX(), y, r.getWidth(), 0.22f);
-        g.setGradientFill(ColourGradient(Colours::white.withAlpha(0.07f), r.getX(), r.getY(), Colours::transparentWhite, r.getX() + r.getWidth() * 0.45f,
+        g.setGradientFill(ColourGradient(Colours::white.withAlpha(0.09f), r.getX(), r.getY(), Colours::transparentWhite, r.getX() + r.getWidth() * 0.45f,
                                          r.getBottom(), false));
         g.fillRect(r);
         float sc = g.getInternalContext().getPhysicalPixelScaleFactor();
@@ -570,8 +625,6 @@ public:
             smudge = hmui::renderSmudge(r.getWidth(), r.getHeight(), sc, 0x0E1Du);
         }
         g.drawImage(smudge, r, RectanglePlacement::stretchToFit);
-        g.setColour(Colours::white.withAlpha(0.12f));
-        g.drawRect(r, 0.8f);
     }
 
 private:
@@ -699,10 +752,10 @@ juce::StringArray Oled::compose() const
     s.add("PRESET");
     s.add(String(PLAYMODE_NAME[proc.value(P_PLAY_MODE)]).toUpperCase() +
           (proc.apvts.getParameter("voices")->getValue() > 0.5f ? " 8V" : " 6V"));
-    s.add(proc.programPlace(proc.getCurrentProgram()));
+    /* (as a car radio shows a station: the name big, the place and the tempo under it) */
     s.add(proc.programName().toUpperCase());
-    String st = proc.value(P_ARP_ON) ? "ARP" : proc.value(P_SEQ_ON) ? "SEQ" : "";
-    s.add(String((int)std::lround(proc.bpmNow.load())) + " BPM " + st);
+    s.add(proc.programPlace(proc.getCurrentProgram()) + " " + String((int)std::lround(proc.bpmNow.load())) + "BPM");
+    s.add("");
     return s;
 }
 } // namespace
@@ -1130,7 +1183,7 @@ void Panel::build()
     /* the screen, the encoder */
     {
         auto *o = add<Oled>(*this);
-        o->setBounds((int)nx(1405), 198, 212, 112);
+        o->setBounds(30, 72, 362, 138);
         o->onClick = [this, o](const juce::MouseEvent &) {
             if (modSrc >= 0) {
                 modSrc = -1;
@@ -1141,7 +1194,7 @@ void Panel::build()
             else
                 programMenu(o->getScreenBounds());
         };
-        auto *enc = knob(1698, 252, [] { return -1; }, 92, 2);
+        auto *enc = knob(1569, 276, [] { return -1; }, 80, 2);
         enc->onTurn = [this](int d) { encoderTurn(d); };
         enc->onPress = [this](const juce::MouseEvent &e) { encoderPress(e); };
     }
@@ -1195,18 +1248,24 @@ void Panel::build()
 void Panel::paintPrint(juce::Graphics &g)
 {
     using namespace juce;
-    /* (x in a section's own place: N(); legends Barlow Condensed, cream; marks amber) */
+    /* (x in a section's own place: N(); legends Barlow, white; marks orange) */
     auto N = [](float x) { return nx(x); };
     const float LH = 12.0f, SH = 10.0f;
     auto L = [&](const String &t, float x, float y, float h = 12.0f) {
         g.setColour(col::legend);
         drawLegend(g, t, {N(x), y}, h, Face::bold, 0.06f);
     };
+    /* a section's title: white italic, three orange speed stripes before it */
     auto title = [&](const String &t, float x, float y) {
         g.setColour(col::accent);
-        g.fillRoundedRectangle(x - 12.0f, y - 8.5f, 4.0f, 17.0f, 1.0f);
+        for (int k = 0; k < 3; k++) {
+            Path st;
+            float x0 = x - 18.0f + (float)k * 5.0f;
+            st.addQuadrilateral(x0 + 3.5f, y - 7.0f, x0 + 6.0f, y - 7.0f, x0 + 2.5f, y + 7.0f, x0, y + 7.0f);
+            g.fillPath(st);
+        }
         g.setColour(col::legend);
-        drawLegendLeft(g, t, {x, y}, TITLE_H, Face::bold, 0.08f);
+        drawLegendLeft(g, t, {x + 4.0f, y}, TITLE_H - 2.0f, Face::heavy, 0.06f);
     };
     /* the sections' titles: on the left of each plate, an amber mark before them */
     title("LFO 1", 435, 84);
@@ -1317,13 +1376,50 @@ void Panel::paintPrint(juce::Graphics &g)
     for (int i = 0; i < 4; i++)
         L(el[i], ex[i], 755);
 
-    /* the control block: the name, the transport's symbols, MENU, SAVE, the pages */
+    /* the name: chrome letters at the top left, what it is after them; the badges at the top right */
+    {
+        const float lx = 30.0f, ly = 30.0f, lh = 24.0f;
+        auto p = legendPath("HARTERMIST", lh, Face::heavy, 0.04f);
+        p.applyTransform(AffineTransform::translation(lx, ly - lh * 0.5f));
+        auto pb = p.getBounds();
+        g.setColour(Colours::black.withAlpha(0.7f));
+        g.fillPath(p, AffineTransform::translation(0.0f, 1.2f));
+        ColourGradient chrome(Colour(0xfff4f6f8), 0.0f, pb.getY(), Colour(0xff6c7076), 0.0f, pb.getBottom(), false);
+        chrome.addColour(0.48, Colour(0xffc9ccd2));
+        chrome.addColour(0.52, Colour(0xff3c3f44));
+        chrome.addColour(0.75, Colour(0xff9da1a8));
+        g.setGradientFill(chrome);
+        g.fillPath(p);
+        g.setColour(col::accent);
+        drawLegendLeft(g, "ANALOG POLY SYNTHESIZER", {pb.getRight() + 16.0f, ly + 3.0f}, 9.5f, Face::bold, 0.22f);
+        /* the badges, as such a face had them */
+        float bx = 1745.0f;
+        for (auto *t : {"MULTI FX", "ARP / SEQ", "6 / 8 VOICE"}) {
+            float w = legendWidth(t, 9.5f, Face::heavy, 0.12f) + 16.0f;
+            bx -= w;
+            auto r = Rectangle<float>(bx, ly - 10.0f, w, 20.0f);
+            g.setColour(col::legend.withAlpha(0.75f));
+            g.drawRoundedRectangle(r, 3.0f, 1.2f);
+            g.setColour(col::legend);
+            drawLegend(g, t, r.getCentre(), 9.5f, Face::heavy, 0.12f);
+            bx -= 10.0f;
+        }
+    }
+    /* the control block: round the knob, the transport's symbols, MENU, SAVE, the pages */
     {
         g.setColour(col::legend);
-        drawLegendLeft(g, "HARTERMIST", {36.0f, 104.0f}, 50.0f, Face::heavy, 0.02f);
+        Path l, r;
+        const float ex = 210.0f, ey = 276.0f;
+        for (int k = 0; k < 2; k++) {
+            l.addTriangle(ex - 66.0f - (float)k * 9.0f, ey, ex - 58.0f - (float)k * 9.0f, ey - 6.0f, ex - 58.0f - (float)k * 9.0f, ey + 6.0f);
+            r.addTriangle(ex + 66.0f + (float)k * 9.0f, ey, ex + 58.0f + (float)k * 9.0f, ey - 6.0f, ex + 58.0f + (float)k * 9.0f, ey + 6.0f);
+        }
+        g.fillPath(l);
+        g.fillPath(r);
+        drawLegend(g, "PROG", {ex - 108.0f, ey}, 10.0f, Face::bold, 0.1f);
+        drawLegend(g, "DATA", {ex + 108.0f, ey}, 10.0f, Face::bold, 0.1f);
         g.setColour(col::accent);
-        g.fillRect(38.0f, 140.0f, 345.0f, 2.0f);
-        drawLegendLeft(g, "6/8 VOICE ANALOG POLYSYNTH", {38.0f, 160.0f}, 11.0f, Face::label, 0.28f);
+        drawLegend(g, "PUSH SEL", {ex + 108.0f, ey + 16.0f}, 8.5f, Face::bold, 0.12f);
         g.setColour(col::legend);
         const float bx[5] = {1428, 1500, 1573, 1646, 1718};
         Path play;
@@ -1354,8 +1450,9 @@ void Panel::paintPrint(juce::Graphics &g)
     }
     /* the foot: what it is on the left, the maker's tag on the right */
     g.setColour(col::dim);
-    drawLegendLeft(g, "ANALOG POLYPHONIC SYNTHESIZER", {36.0f, 822.0f}, 10.0f, Face::label, 0.3f);
-    drawTag(g, {1345.0f, 798.0f, 400.0f, 48.0f});
+    drawLegendLeft(g, "HM-68", {32.0f, 826.0f}, 13.0f, Face::heavy, 0.08f);
+    drawLegendLeft(g, "ANALOG POLYPHONIC SYNTHESIZER  /  HIGH POWER VCF  /  MULTI EFFECT", {112.0f, 826.0f}, 9.0f, Face::bold, 0.2f);
+    drawTag(g, {1345.0f, 802.0f, 400.0f, 48.0f});
 }
 
 void Panel::paint(juce::Graphics &g)
@@ -1372,17 +1469,25 @@ void Panel::paint(juce::Graphics &g)
         {
             Graphics bg(background);
             bg.addTransform(T);
-            /* the plates: set a little into the face, a shade darker, their upper edges in shadow, their lower ones lit */
+            /* the sections: fields moulded a hair lower, a fine groove round each (its lower lip catching the light) */
             for (auto &p : PLATES) {
                 auto r = Rectangle<float>(p.x0, p.y0, p.x1 - p.x0, p.y1 - p.y0);
-                bg.setColour(Colours::white.withAlpha(0.07f));
-                bg.drawRoundedRectangle(r.translated(0.6f, 1.2f), 9.0f, 1.4f);
-                bg.setColour(Colour(0xff0b0d08).withAlpha(0.36f));
-                bg.fillRoundedRectangle(r, 9.0f);
-                bg.setGradientFill(ColourGradient(Colours::black.withAlpha(0.38f), r.getX(), r.getY(), Colours::transparentBlack, r.getX(), r.getY() + 14.0f, false));
-                bg.fillRoundedRectangle(r.reduced(0.5f), 9.0f);
-                bg.setColour(Colours::black.withAlpha(0.55f));
-                bg.drawRoundedRectangle(r.reduced(0.5f), 9.0f, 1.2f);
+                bg.setColour(Colours::black.withAlpha(0.22f));
+                bg.fillRoundedRectangle(r, 6.0f);
+                bg.setGradientFill(ColourGradient(Colours::black.withAlpha(0.45f), r.getX(), r.getY(), Colours::transparentBlack, r.getX(), r.getY() + 10.0f, false));
+                bg.fillRoundedRectangle(r.reduced(0.5f), 6.0f);
+                bg.setColour(Colours::white.withAlpha(0.09f));
+                bg.drawRoundedRectangle(r.translated(0.0f, 1.0f), 6.0f, 1.0f);
+                bg.setColour(Colours::black.withAlpha(0.85f));
+                bg.drawRoundedRectangle(r, 6.0f, 1.3f);
+            }
+            /* the chrome trim along the foot */
+            {
+                auto t = Rectangle<float>(18.0f, 784.0f, 1727.0f, 4.0f);
+                ColourGradient cg(Colour(0xfff0f2f5), 0.0f, t.getY(), Colour(0xff45484d), 0.0f, t.getBottom(), false);
+                cg.addColour(0.5, Colour(0xff9ca0a6));
+                bg.setGradientFill(cg);
+                bg.fillRoundedRectangle(t, 2.0f);
             }
             for (float x : SLOTS_OLD)
                 drawSlotReal(bg, nx(x), FT, FB);
@@ -1399,13 +1504,6 @@ void Panel::paint(juce::Graphics &g)
             Graphics bg(background);
             bg.drawImageAt(layer, 0, 0);
             bg.addTransform(T);
-            /* its screws, each turned its own way */
-            int k = 0;
-            for (auto c : {Point<float>(18, 28), Point<float>(888, 28), Point<float>(1765, 28), Point<float>(18, 872), Point<float>(888, 872),
-                           Point<float>(1765, 872)}) {
-                float a = jitter(0x5C3u, k++) * 1.5f;
-                drawScrew(bg, c, 6.0f, a);
-            }
             drawScratches(bg, all.reduced(20.0f), 70, 0x5C7A7u);
         }
         /* finger grease: near what is played most, and a few anywhere */
@@ -1491,8 +1589,8 @@ std::vector<szoom::Section> HartermistPanel::zoomSections()
                       {1132, 60, 1440, 770, "VCF", 1154, 84},  {1450, 405, 1745, 770, "ENV", 1472, 429}, {1450, 60, 1745, 395, "OUTPUT", 1472, 84}};
     std::vector<szoom::Section> v;
     for (auto &s : secs) {
-        float w = legendWidth(s.t, TITLE_H, Face::bold, 0.08f);
-        v.push_back({{s.x0, s.y0, s.x1 - s.x0, s.y1 - s.y0}, {s.tx - 14.0f, s.ty - 13.0f, w + 30.0f, 26.0f}});
+        float w = legendWidth(s.t, TITLE_H - 2.0f, Face::heavy, 0.06f);
+        v.push_back({{s.x0, s.y0, s.x1 - s.x0, s.y1 - s.y0}, {s.tx - 22.0f, s.ty - 13.0f, w + 34.0f, 26.0f}});
     }
     return v;
 }

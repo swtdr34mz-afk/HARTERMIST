@@ -18,6 +18,7 @@ namespace hmui
 float shadowMargin(float d);
 juce::Image renderKnob(float d, int kind, uint32_t seed, float sc);
 juce::Image renderFaderCap(float d, uint32_t seed, float sc);
+juce::Image renderKey(float w, float h, uint32_t seed, float sc, bool lit);
 juce::Image renderButton(float d, uint32_t seed, float sc, bool lit);
 
 /* the panel's anodised face (w x h units) into an RGB image of w*sc x h*sc; hot: where hands go (the wear) */
