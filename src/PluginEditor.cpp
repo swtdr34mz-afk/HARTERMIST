@@ -901,7 +901,7 @@ void Panel::menu(juce::Rectangle<int> screen)
         auto glob = [this](const char *id) { return proc.apvts.getParameter(id); };
         bool mpe = glob("mpe")->getValue() > 0.5f;
         bool eight = glob("voices")->getValue() > 0.5f;
-        gl.addItem(220, "6 voices (as the Artemis)", true, !eight);
+        gl.addItem(220, "6 voices (classic)", true, !eight);
         gl.addItem(221, "8 voices", true, eight);
         gl.addSeparator();
         gl.addItem(200, "MIDI: Omni", true, !mpe);
