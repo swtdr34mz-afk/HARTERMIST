@@ -294,15 +294,20 @@ void Engine::key(int ch, int note, float vel, bool down)
             rStep = (rStep + 1) % std::max(1, (int)P[P_SEQ_STEPS]);
             rFresh = true;
         }
+        stopNote(ch * 128 + note);              /* (a poly voice the key started before the program changed) */
         if (arp) {
+            if (nKeys == 0)
+                stopNote(K_MONO);               /* (and the mono voice of the program before) */
             if (!arpHold && !susOn)
                 arpRebuild();
             return;
         }
         if (monoMode())
             monoUpdate(false);
-        else
-            stopNote(ch * 128 + note);
+        else if (nKeys == 0) {                  /* the last key up: the mono and arp voices of the program before */
+            stopNote(K_MONO);
+            stopNote(K_ARP);
+        }
     }
 }
 

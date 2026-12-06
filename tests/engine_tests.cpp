@@ -446,6 +446,34 @@ int main()
         std::printf("  release max: rms %.4f a second after the key\n", rms);
         CHECK(rms > 0.001, "amp RELEASE at max: silent a second after the key (%.5f)", rms);
     }
+    /* a patch change while keys are held: letting go ends every note (a bug SCH1T had - Phillix, Discord). Compared
+       with the same keys on the new patch alone, so a patch that rings on by design does not count */
+    {
+        Engine e;
+        e.prepare(48000.0);
+        std::vector<float> bl(256), br(256);
+        auto go = [&](int n) { for (int d = 0; d < n; d += 256) e.render(bl.data(), br.data(), std::min(256, n - d)); };
+        const int N = numFactory();
+        for (int k = 0; k < N; k++) {
+            e.panic(); go(256);
+            e.setProgram(factory(k));
+            e.noteOn(0, 60, 0.8f); e.noteOn(0, 64, 0.8f);
+            go(4800);
+            e.setProgram(factory((k + 1) % N));
+            go(2400);
+            e.noteOff(0, 60); e.noteOff(0, 64);
+            go(48000 * 12);
+            int a = e.voicesSounding();
+            e.panic(); go(256);
+            e.setProgram(factory((k + 1) % N));
+            e.noteOn(0, 60, 0.8f); e.noteOn(0, 64, 0.8f);
+            go(7200);
+            e.noteOff(0, 60); e.noteOff(0, 64);
+            go(48000 * 12);
+            int b = e.voicesSounding();
+            CHECK(a <= b, "patch %d -> %d while keys are held: %d voices still sound (%d without the change)", k, (k + 1) % N, a, b);
+        }
+    }
     std::printf(fails ? "%d FAILED\n" : "all passed\n", fails);
     return fails;
 }
