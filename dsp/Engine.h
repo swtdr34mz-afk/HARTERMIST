@@ -86,6 +86,7 @@ public:
 
 private:
     struct Voice {
+        float kDg = -1.0f;                       /* DRIVE's gain, glided (12 ms): a new setting is no click (-1: not yet) */
         bool on = false, gate = false, sus = false;
         int key = -1, note = -1, ch = 0, slot = -1;
         float vel = 0.0f, det = 0.0f;            /* its velocity, its place in a stack's detune (-1..1) */
