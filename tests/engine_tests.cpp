@@ -424,6 +424,28 @@ int main()
     testCc74();
     testBlocks();
     testBalance();
+    /* the amp envelope's RELEASE all the way up: the note still sounds a second after the key (a release cut short
+       was a bug in SUPER GEMEIN - this keeps it from coming back) */
+    {
+        Engine e;
+        e.prepare(44100.0);
+        Program p;
+        programInit(p);
+        for (int k : {P_AE_S, P_AE_R}) p.p[k] = (int16_t)PARAMS[k].hi;
+        e.setProgram(p);
+        std::vector<float> bl(256), br(256);
+        auto go = [&](int n, double *sum) { for (int d = 0; d < n; d += 256) { int m = std::min(256, n - d); e.render(bl.data(), br.data(), m); if (sum) for (int i = 0; i < m; i++) *sum += (double)bl[i] * bl[i] + (double)br[i] * br[i]; } };
+        go(4410, nullptr);
+        e.noteOn(0, 60, 0.8f);
+        go(22050, nullptr);
+        e.noteOff(0, 60);
+        go(44100, nullptr);                              /* one second after the key */
+        double s2 = 0;
+        go(4410, &s2);
+        double rms = std::sqrt(s2 / (2 * 4410));
+        std::printf("  release max: rms %.4f a second after the key\n", rms);
+        CHECK(rms > 0.001, "amp RELEASE at max: silent a second after the key (%.5f)", rms);
+    }
     std::printf(fails ? "%d FAILED\n" : "all passed\n", fails);
     return fails;
 }
