@@ -192,5 +192,6 @@ private:
     void arpRebuild();
     void seqStep();
     void voiceChunk(Voice &v, int idx, int os);
+    unsigned char keyCount[16 * 128] = {};   /* how often a key is down: a DAW may start a note again before ending it */
 };
 } // namespace hm
