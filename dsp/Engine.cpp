@@ -176,8 +176,25 @@ void Engine::rebuildRoutes()
 /* ------------------------------------------------------------------- MIDI --- */
 static bool masterCh(int ch) { return ch == 1 || ch == 16; }
 
-void Engine::noteOn(int ch, int note, float vel) { key(ch, note, vel, true); }
-void Engine::noteOff(int ch, int note) { key(ch, note, 0.0f, false); }
+void Engine::noteOn(int ch, int note, float vel)
+{
+    int k = (ch & 15) * 128 + (note & 127);
+    if (vel > 0.0f && keyCount[k] < 255)
+        keyCount[k]++;
+    key(ch, note, vel, true);
+}
+void Engine::noteOff(int ch, int note)
+{
+    /* the same note again before its end (a DAW's next chord sharing a note, its note-on before the old note-off):
+       the key counted twice, the old note-off does not cut the new note */
+    int k = (ch & 15) * 128 + (note & 127);
+    if (keyCount[k] > 1) {
+        keyCount[k]--;
+        return;
+    }
+    keyCount[k] = 0;
+    key(ch, note, 0.0f, false);
+}
 
 void Engine::polyPressure(int ch, int note, float v)
 {
@@ -526,6 +543,8 @@ void Engine::sustain(bool on)
 
 void Engine::allOff()
 {
+    for (auto &k : keyCount)
+        k = 0;
     nKeys = 0;
     arpN = 0;
     arpI = -1;
