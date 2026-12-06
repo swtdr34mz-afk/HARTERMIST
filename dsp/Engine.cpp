@@ -179,6 +179,8 @@ static bool masterCh(int ch) { return ch == 1 || ch == 16; }
 void Engine::noteOn(int ch, int note, float vel)
 {
     int k = (ch & 15) * 128 + (note & 127);
+    if (vel > 0.0f && keyCount[k] > 0)
+        keyAgain[k] = keyClock;
     if (vel > 0.0f && keyCount[k] < 255)
         keyCount[k]++;
     key(ch, note, vel, true);
@@ -188,7 +190,7 @@ void Engine::noteOff(int ch, int note)
     /* the same note again before its end (a DAW's next chord sharing a note, its note-on before the old note-off):
        the key counted twice, the old note-off does not cut the new note */
     int k = (ch & 15) * 128 + (note & 127);
-    if (keyCount[k] > 1) {
+    if (keyCount[k] > 1 && keyClock - keyAgain[k] < 1024) {
         keyCount[k]--;
         return;
     }
@@ -1343,6 +1345,7 @@ void Engine::chunk()
 
 void Engine::render(float *L, float *R, int n)
 {
+    keyClock += (unsigned)n;
     while (n > 0) {
         if (gpos >= CH) {
             chunk();
