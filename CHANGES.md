@@ -7,6 +7,8 @@ raises the version, renames "## Unreleased" to it, builds the downloads into the
 Discord post follow.
 
 ## Unreleased
+
+## 1.6.10
 - Fix: no more click when you switch DRIVE (OFF, LOW, MID, HIGH) while a note sounds: its gain glides over 12 ms now.
 - Tests: the click test also switches DRIVE and brings the distortion in, and holds a driven wave's own edges for no click. <!-- no-announce -->
 
