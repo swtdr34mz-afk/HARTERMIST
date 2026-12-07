@@ -416,6 +416,7 @@ int Engine::findSlot()
 
 void Engine::startVoice(Voice &v, int k, int ch, int note, float vel, float det, bool retrig)
 {
+    v.kDg = -1.0f;
     const int16_t *P = prog.p;
     if (v.on && v.key != k && retrig && v.ae > 0.001f && v.ast != ES_IDLE && !monoMode()) {
         /* taken while it sounds: out in 3 ms, then this note */
@@ -1028,7 +1029,9 @@ void Engine::voiceChunk(Voice &v, int idx, int os)
     /* the filter */
     const bool lp12 = P[P_LP12] != 0;
     const int drv = P[P_DRIVE];
-    const float dg = drv == DR_LOW ? 2.0f : drv == DR_MID ? 3.5f : drv == DR_HIGH ? 6.0f : 1.0f;
+    const float dgWant = drv == DR_LOW ? 2.0f : drv == DR_MID ? 3.5f : drv == DR_HIGH ? 6.0f : 1.0f;
+    v.kDg = v.kDg < 0.0f ? dgWant : v.kDg + (dgWant - v.kDg) * (1.0f - std::exp(-(float)CH / (0.012f * sr)));
+    const float dg = v.kDg;
     const float dcomp = 1.0f / (1.0f + 0.18f * (dg - 1.0f));
     const bool noOsc = drv == DR_NOOSC;
     const float wmax = 0.42f * fos, wk = 2.0f * PI / fos;
