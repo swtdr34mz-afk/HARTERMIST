@@ -7,7 +7,9 @@ raises the version, renames "## Unreleased" to it, builds the downloads into the
 Discord post follow.
 
 ## Unreleased
-- [minor] New: HARTERMIST for the MPC - the same engine on 8 touch pages (VCO, LFOs, filters, envelopes, all four effect pages with their sliders named for the algorithm, arpeggiator and sequencer, the menu), the factory programs with their mod matrix and sequence as MPC programs, the Q-Links on every page
+
+## 1.7.0
+- New: HARTERMIST for the MPC - the same engine on 8 touch pages (VCO, LFOs, filters, envelopes, all four effect pages with their sliders named for the algorithm, arpeggiator and sequencer, the menu), the factory programs with their mod matrix and sequence as MPC programs, the Q-Links on every page
 
 ## 1.6.11
 <!-- no-announce -->
