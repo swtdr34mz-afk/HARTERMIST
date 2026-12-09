@@ -225,7 +225,7 @@ Layout layout(const Page &pg)
             }
             float n = (float)row.size(), room = w - 28.0f;
             float bw = juce::jmin(BCOL - 6.0f, (room - 8.0f * (n - 1.0f)) / n), total = bw * n + 8.0f * (n - 1.0f);
-            float bx = s.fxPage >= 0 ? x + w - 14.0f - total : x + (w - total) * 0.5f, by = s.fxPage >= 0 ? ptop + 2.0f : top - 10.0f;
+            float bx = s.fxPage >= 0 ? x + w - 14.0f - total : x + (w - total) * 0.5f, by = s.fxPage >= 0 ? ptop + 4.0f : top - 10.0f;
             for (auto &it : row) {
                 it.r = { bx, by, bw, 48.0f };
                 L.items.push_back(it);
@@ -287,10 +287,13 @@ void key(juce::Graphics &g, Rectangle<float> r, bool lit, const juce::String &te
         g.reduceClipRegion(r.toNearestInt());
         g.drawImage(img, Rectangle<float>(iw, ih).withCentre(k.getCentre()), juce::RectanglePlacement::stretchToFit);
     }
+    /* the text always on the key: smaller when it would run over its edges */
+    float th = juce::jmin(13.0f, k.getHeight() * 0.42f);
+    while (th > 7.0f && legendWidth(text, th, Face::bold, 0.06f) > k.getWidth() - 14.0f) th -= 0.5f;
     g.setColour(juce::Colours::black.withAlpha(0.7f));
-    drawLegend(g, text, k.getCentre().translated(0.6f, 0.8f), juce::jmin(13.0f, k.getHeight() * 0.42f), Face::bold, 0.06f);
+    drawLegend(g, text, k.getCentre().translated(0.6f, 0.8f), th, Face::bold, 0.06f);
     g.setColour(lit ? Colour(0xfffff3ea) : col::legend.withAlpha(0.9f));
-    drawLegend(g, text, k.getCentre(), juce::jmin(13.0f, k.getHeight() * 0.42f), Face::bold, 0.06f);
+    drawLegend(g, text, k.getCentre(), th, Face::bold, 0.06f);
 }
 
 /* the knob's pointer: an orange line on the black cap, lit from inside, its glow round it (the VST's) */
