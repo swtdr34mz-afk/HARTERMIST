@@ -199,6 +199,7 @@ jobs:
           $o = "HARTERMIST-Windows"
           New-Item -ItemType Directory -Force $o | Out-Null
           Copy-Item -Recurse "$a/VST3/HARTERMIST.vst3" $o/
+          Copy-Item -Recurse "$a/CLAP/HARTERMIST.clap" $o/
           Copy-Item README.md $o/
           Compress-Archive -Path $o -DestinationPath HARTERMIST-Windows.zip
 
@@ -219,8 +220,8 @@ jobs:
           a="build/Hartermist_artefacts/Release"
           o=HARTERMIST-macOS
           mkdir -p $o
-          cp -R "$a/VST3/HARTERMIST.vst3" "$a/AU/HARTERMIST.component" "$a/Standalone/HARTERMIST.app" $o/
-          for b in $o/*.vst3 $o/*.component $o/*.app; do codesign --force --deep -s - "$b"; done
+          cp -R "$a/VST3/HARTERMIST.vst3" "$a/CLAP/HARTERMIST.clap" "$a/AU/HARTERMIST.component" "$a/Standalone/HARTERMIST.app" $o/
+          for b in $o/*.vst3 $o/*.clap $o/*.component $o/*.app; do codesign --force --deep -s - "$b"; done
           cp README.md $o/
           lipo -info "$o/HARTERMIST.vst3/Contents/MacOS/HARTERMIST"
           ditto -c -k --sequesterRsrc --keepParent $o $o.zip
@@ -250,7 +251,7 @@ jobs:
           a="build/Hartermist_artefacts/Release"
           o=HARTERMIST-Linux
           mkdir -p $o
-          cp -R "$a/VST3/HARTERMIST.vst3" "$a/LV2/HARTERMIST.lv2" "$a/Standalone/HARTERMIST" $o/
+          cp -R "$a/VST3/HARTERMIST.vst3" "$a/CLAP/HARTERMIST.clap" "$a/LV2/HARTERMIST.lv2" "$a/Standalone/HARTERMIST" $o/
           cp README.md $o/
           tar czf $o.tar.gz $o
 

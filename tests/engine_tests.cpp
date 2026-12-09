@@ -322,6 +322,34 @@ static void testMpeAndMatrix()
           ob.rms(12000, 24000), oa.rms(12000, 24000));
 }
 
+static void testVcm()
+{
+    /* VCM: off, the sound exactly as before; on, the voices differ - and the same voice sounds the same again */
+    Program p;
+    programInit(p);
+    p.p[P_INSTAB] = 0;
+    auto run = [&](float amount) {
+        Engine e;
+        e.prepare(48000.0);
+        e.setProgram(p);
+        e.setVcm(amount);
+        for (int n : {60, 64, 67})
+            e.noteOn(1, n, 0.8f);
+        Out o;
+        render(e, o, 24000);
+        return o;
+    };
+    Out a = run(0.0f), b = run(1.0f), c = run(1.0f);
+    double on = 0, again = 0;
+    for (size_t i = 0; i < a.L.size(); i++) {
+        on += std::fabs((double)a.L[i] - b.L[i]);
+        again += std::fabs((double)b.L[i] - c.L[i]);
+    }
+    std::printf("  VCM: off vs on %.3f, on vs on again %.6f\n", on, again);
+    CHECK(on > 0.5, "VCM: turning it on changed nothing");
+    CHECK(again < 1e-6, "VCM: the same voice sounded different the second time");
+}
+
 static void testCc74()
 {
     /* CC74 on the cutoff through the matrix: at 64 nothing moves (the knob's sound exactly), under 64 it closes, over
@@ -422,6 +450,7 @@ int main()
     testArpSeq();
     testMpeAndMatrix();
     testCc74();
+    testVcm();
     testBlocks();
     testBalance();
     /* the amp envelope's RELEASE all the way up: the note still sounds a second after the key (a release cut short
