@@ -285,6 +285,7 @@ void key(juce::Graphics &g, Rectangle<float> r, bool lit, const juce::String &te
     {
         juce::Graphics::ScopedSaveState ss(g);
         g.reduceClipRegion(r.toNearestInt());
+        g.setOpacity(1.0f);
         g.drawImage(img, Rectangle<float>(iw, ih).withCentre(k.getCentre()), juce::RectanglePlacement::stretchToFit);
     }
     /* the text always on the key: smaller when it would run over its edges */
@@ -319,6 +320,7 @@ void drawItem(juce::Graphics &g, const Item &it)
         float full = (float)cap.getWidth() / (S * 2.0f);
         juce::Graphics::ScopedSaveState ss(g);
         g.reduceClipRegion(it.r.toNearestInt());
+        g.setOpacity(1.0f);
         g.drawImage(cap, Rectangle<float>(full, full).withCentre({ it.cx, faderY(it) }), juce::RectanglePlacement::stretchToFit);
         break;
     }
@@ -364,6 +366,7 @@ juce::Image background(const Layout &L, int pageNo)
         if (it.k == Item::IKNOB) {       /* the knob's body (its pointer is the control's) */
             float m = shadowMargin(it.d);
             auto body = renderKnob(it.d, 0, seedOf(it.p, 1), S * 2.0f);
+            g.setOpacity(1.0f);          /* (a picture takes the colour's alpha: the line before it was 30 %) */
             g.drawImage(body, it.r.expanded(m), juce::RectanglePlacement::stretchToFit);
         } else if (it.k == Item::IFADER) {
             drawSlot(g, it.cx, FADER_Y, FADER_Y + FADER_LEN);
