@@ -14,7 +14,7 @@ An 8-voice analogue-modelling polysynth by **swtdr34mz**, the same engine as the
 
 | Taste | Seite | 2× gedrückt |
 |---|---|---|
-| 1 | **OSC**: Sub/Noise, VCO1/VCO2, Wave, PW, VCO2, Detune, Glide, FM, Sync, FM Mode | **LFO**: LFO 1, LFO 2, Sync |
+| 1 | **OSC**: Sub/Noise, VCO1/VCO2, Wave, PW, VCO2, Detune, Glide, FM, Sync, FM Mode | **LFO**: LFO 1, LFO 2, Routing (LFO 1 > VCO, Sync) |
 | 2 | **VCF**: Cutoff, Resonance, Env, FFM, Poles, Track, FFM Source; High Pass | **ENV**: Filter- und Amp-Hüllkurve, Shared, Spread, Level |
 | 3 | **FX**: Distortion, Modulation (Typ und fünf Regler) | **SPACE**: Delay, Reverb |
 | 4 | **ARP**: Arpeggiator, Sequencer, BPM | – |

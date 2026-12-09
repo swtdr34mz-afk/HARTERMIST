@@ -41,7 +41,7 @@ int mpcIndex(int p)                      /* (mpc/plugin/src/HartermistMpc.cpp) *
 
 enum Kind { KNOB, FADER, TOGGLE, RADIO, CYCLE, PRESS };
 struct Ctl { int p; Kind k; const char *label; };
-struct Sec { const char *title; std::vector<Ctl> c; int cols = 2; int fxPage = -1; };
+struct Sec { const char *title; std::vector<Ctl> c; int cols = 2; int fxPage = -1; bool keysTop = false; };   /* keysTop: the keys in a row over the knobs */
 struct Page { const char *name; int key, sub; std::vector<Sec> s; std::vector<std::vector<int>> q; };
 
 const char *KEYS[6] = { "OSC", "VCF", "FX", "ARP", "MENU", "" };
@@ -57,10 +57,10 @@ std::vector<Page> pages()
           { { P_SUBNOISE, P_VCOMIX, P_WAVE, P_PW }, { P_VCO2, P_DTN, P_GLD, P_FM } } },
         { "LFO", 0, 1, {
             { "LFO 1", { { P_L1_RATE, KNOB, "RATE" }, { P_L1_FADE, KNOB, "FADE IN" }, { P_L1_VCO, KNOB, "VCO" },
-                         { P_L1_VCF, KNOB, "VCF" }, { P_L1_WAV, CYCLE, "WAVE" }, { P_L1_TGT, RADIO, "VCO TARGET" } }, 2 },
+                         { P_L1_VCF, KNOB, "VCF" }, { P_L1_WAV, CYCLE, "WAVE" } }, 2, -1, true },
             { "LFO 2", { { P_L2_RATE, KNOB, "RATE" }, { P_L2_XMOD, KNOB, "XMOD" }, { P_L2_WAVE, KNOB, "WAVE" },
-                         { P_L2_PW, KNOB, "PW" }, { P_L2_WAV, CYCLE, "WAVE" } }, 2 },
-            { "SYNC", { { P_LFO_SYNC, RADIO, "BOTH LFOS" } } } },
+                         { P_L2_PW, KNOB, "PW" }, { P_L2_WAV, CYCLE, "WAVE" } }, 2, -1, true },
+            { "ROUTING", { { P_L1_TGT, RADIO, "LFO 1 > VCO" }, { P_LFO_SYNC, RADIO, "SYNC (BOTH)" } } } },
           { { P_L1_RATE, P_L1_FADE, P_L1_VCO, P_L1_VCF }, { P_L2_RATE, P_L2_XMOD, P_L2_WAVE, P_L2_PW } } },
         { "VCF", 1, 0, {
             { "VCF", { { P_CUT, KNOB, "CUTOFF" }, { P_RES, KNOB, "RESONANCE" }, { P_F_ENV, KNOB, "ENV" },
@@ -76,21 +76,21 @@ std::vector<Page> pages()
           { { P_FE_A, P_FE_D, P_FE_S, P_FE_R }, { P_AE_A, P_AE_D, P_AE_S, P_AE_R }, { P_SPREAD, P_LEVEL, -1, -1 } } },
         { "FX", 2, 0, {
             { "DISTORTION", { { P_DIST_1, KNOB, "" }, { P_DIST_2, KNOB, "" }, { P_DIST_3, KNOB, "" }, { P_DIST_4, KNOB, "" },
-                              { P_DIST_5, KNOB, "" }, { P_DIST_TYPE, CYCLE, "TYPE" } }, 3, FP_DIST },
+                              { P_DIST_5, KNOB, "" }, { P_DIST_TYPE, CYCLE, "TYPE" } }, 3, FP_DIST, true },
             { "MODULATION", { { P_MOD_1, KNOB, "" }, { P_MOD_2, KNOB, "" }, { P_MOD_3, KNOB, "" }, { P_MOD_4, KNOB, "" },
-                              { P_MOD_5, KNOB, "" }, { P_MOD_TYPE, CYCLE, "TYPE" } }, 3, FP_MOD } },
+                              { P_MOD_5, KNOB, "" }, { P_MOD_TYPE, CYCLE, "TYPE" } }, 3, FP_MOD, true } },
           { { P_DIST_1, P_DIST_2, P_DIST_3, P_DIST_4 }, { P_DIST_5, -1, -1, -1 }, { P_MOD_1, P_MOD_2, P_MOD_3, P_MOD_4 }, { P_MOD_5, -1, -1, -1 } } },
         { "SPACE", 2, 1, {
             { "DELAY", { { P_DLY_1, KNOB, "" }, { P_DLY_2, KNOB, "" }, { P_DLY_3, KNOB, "" }, { P_DLY_4, KNOB, "" },
-                         { P_DLY_5, KNOB, "" }, { P_DLY_TYPE, CYCLE, "TYPE" }, { P_DLY_SYNC, TOGGLE, "BPM SYNC" } }, 3, FP_DELAY },
+                         { P_DLY_5, KNOB, "" }, { P_DLY_TYPE, CYCLE, "TYPE" }, { P_DLY_SYNC, TOGGLE, "BPM SYNC" } }, 3, FP_DELAY, true },
             { "REVERB", { { P_REV_1, KNOB, "" }, { P_REV_2, KNOB, "" }, { P_REV_3, KNOB, "" }, { P_REV_4, KNOB, "" },
-                          { P_REV_5, KNOB, "" }, { P_REV_TYPE, CYCLE, "TYPE" } }, 3, FP_REV } },
+                          { P_REV_5, KNOB, "" }, { P_REV_TYPE, CYCLE, "TYPE" } }, 3, FP_REV, true } },
           { { P_DLY_1, P_DLY_2, P_DLY_3, P_DLY_4 }, { P_DLY_5, -1, -1, -1 }, { P_REV_1, P_REV_2, P_REV_3, P_REV_4 }, { P_REV_5, -1, -1, -1 } } },
         { "ARP", 3, 0, {
             { "ARPEGGIATOR", { { P_ARP_PROB, KNOB, "PROB" }, { P_ARP_SWING, KNOB, "SWING" }, { P_ARP_GATE, KNOB, "GATE" },
-                               { P_ARP_ON, TOGGLE, "ARP" }, { P_ARP_MODE, CYCLE, "MODE" }, { P_ARP_DIV, CYCLE, "DIV" } }, 3 },
+                               { P_ARP_ON, TOGGLE, "ARP" }, { P_ARP_MODE, CYCLE, "MODE" }, { P_ARP_DIV, CYCLE, "DIV" } }, 3, -1, true },
             { "SEQUENCER", { { P_SEQ_STEPS, KNOB, "STEPS" }, { P_SEQ_PROB, KNOB, "PROB" }, { P_SEQ_SWING, KNOB, "SWING" },
-                             { P_SEQ_GATE, KNOB, "GATE" }, { P_SEQ_ON, TOGGLE, "SEQ" }, { P_SEQ_DIV, CYCLE, "DIV" } }, 2 },
+                             { P_SEQ_GATE, KNOB, "GATE" }, { P_SEQ_ON, TOGGLE, "SEQ" }, { P_SEQ_DIV, CYCLE, "DIV" } }, 2, -1, true },
             { "CLOCK", { { P_BPM, KNOB, "BPM" } }, 1 } },
           { { P_ARP_PROB, P_ARP_SWING, P_ARP_GATE, -1 }, { P_SEQ_STEPS, P_SEQ_PROB, P_SEQ_SWING, P_SEQ_GATE }, { P_BPM, -1, -1, -1 } } },
         { "MENU", 4, 0, {
@@ -129,7 +129,7 @@ juce::String vtext(int p, int v)
 juce::uint32 seedOf(int p, int salt) { return (juce::uint32)(p * 2654435761u) ^ (juce::uint32)(salt * 40503u); }
 
 /* --------------------------------------------------------------------------- the geometry --- */
-constexpr float KW = 78.0f, FW = 54.0f, BCOL = 106.0f, CELL_H = 50.0f, GROUP_GAP = 14.0f, GROUP_LABEL = 16.0f;
+constexpr float KW = 78.0f, FW = 54.0f, BCOL = 132.0f, CELL_H = 60.0f, GROUP_GAP = 14.0f, GROUP_LABEL = 16.0f;
 constexpr float FADER_Y = 104.0f, FADER_LEN = 206.0f, CAP = 38.0f;
 
 struct Item {
@@ -144,32 +144,35 @@ struct Sect { Rectangle<float> r; juce::String title; };
 struct Lamp { int typeParam, page, slider; juce::Point<float> c; };   /* an effect knob's legend, by algorithm */
 struct Layout { std::vector<Item> items; std::vector<Sect> secs; std::vector<Txt> texts; std::vector<Lamp> lamps; };
 
-float secWidth(const Sec &s)
+/* a section's width: its knobs' and sliders' columns (they grow with the room) and its keys' column (fixed) */
+float flexWidth(const Sec &s)
 {
     int nk = 0, nf = 0;
+    for (auto &c : s.c) { if (c.k == KNOB) nk++; else if (c.k == FADER) nf++; }
+    return (float)nf * FW + (float)(nk ? juce::jmin(s.cols, nk) : 0) * KW;
+}
+float fixedWidth(const Sec &s)
+{
     bool keys = false;
-    for (auto &c : s.c) {
-        if (c.k == KNOB) nk++;
-        else if (c.k == FADER) nf++;
-        else keys = true;
-    }
-    int cols = nk ? juce::jmin(s.cols, nk) : 0;
-    return (float)nf * FW + (float)cols * KW + (keys ? BCOL : 0.0f) + 24.0f;
+    for (auto &c : s.c) keys |= c.k != KNOB && c.k != FADER;
+    return (keys && !s.keysTop ? BCOL : 0.0f) + 24.0f;
 }
 
 Layout layout(const Page &pg)
 {
     Layout L;
-    float need = 0;
-    for (auto &s : pg.s) need += secWidth(s);
+    /* the whole width: the knobs' and sliders' columns take what the keys leave (room for fingers) */
+    float flex = 0, fixed = 0;
+    for (auto &s : pg.s) { flex += flexWidth(s); fixed += fixedWidth(s); }
     const float gap = 10.0f, avail = W - 20.0f - gap * (float)(pg.s.size() - 1);
-    float grow = juce::jlimit(0.85f, 1.25f, avail / need), spare = juce::jmax(0.0f, avail - need * grow);
+    float grow = flex > 0 ? juce::jmax(0.85f, (avail - fixed) / flex) : 1.0f;
+    float spare = juce::jmax(0.0f, avail - fixed - flex * grow);
     float x = 10.0f + spare * 0.5f;
     const float ptop = 10.0f, pbot = H - 26.0f, top = ptop + 46.0f, bottom = pbot - 10.0f;
     for (auto &s : pg.s) {
-        float w = secWidth(s) * grow;
+        float w = flexWidth(s) * grow + fixedWidth(s);
         L.secs.push_back({ { x, ptop, w, pbot - ptop }, s.title });
-        float cx = x + 12.0f * grow;
+        float cx = x + 12.0f;
         std::vector<const Ctl *> kn, bt;
         for (auto &c : s.c) {
             if (c.k == FADER) {
@@ -184,10 +187,12 @@ Layout layout(const Page &pg)
         }
         if (!kn.empty()) {
             int cols = juce::jmin(s.cols, (int)kn.size()), rows = ((int)kn.size() + cols - 1) / cols;
-            float d = rows <= 2 ? 62.0f : 50.0f;
-            float cellH = d + shadowMargin(d) + 30.0f;
-            float y0 = top + (bottom - top - cellH * (float)rows) * 0.5f;
-            float kw = KW * grow;
+            /* the knobs as large as their cell allows (on a 7" screen a finger needs ~1 cm): the rows spread over the
+             * whole height, the columns over the section's width */
+            const float ktop = s.keysTop ? top + (s.fxPage >= 0 ? 52.0f : 60.0f) : top;
+            float kw = KW * grow, cellH = (bottom - ktop) / (float)rows;
+            float d = juce::jlimit(50.0f, 100.0f, juce::jmin(kw * 0.9f, (cellH - 22.0f) / 1.15f));
+            float y0 = ktop + (cellH - (d + 24.0f + shadowMargin(d) * 0.5f)) * 0.5f;
             for (size_t i = 0; i < kn.size(); i++) {
                 int col = (int)i % cols, row = (int)i / cols;
                 int inRow = row == rows - 1 ? (int)kn.size() - row * cols : cols;
@@ -203,8 +208,31 @@ Layout layout(const Page &pg)
             }
             cx += (float)cols * kw;
         }
-        if (!bt.empty()) {
-            float bw = BCOL * grow - 6.0f;
+        if (!bt.empty() && s.keysTop) {   /* a row of keys under the title (a choice of up to four: a key each), the knobs below */
+            std::vector<Item> row;
+            for (auto *c : bt) {
+                if (c->k == RADIO && steps(c->p) <= 4) {
+                    for (int k = 0; k < steps(c->p); k++) {
+                        Item it{ Item::IRADIO, c->p, k };
+                        it.label = vtext(c->p, lo(c->p) + k);
+                        row.push_back(it);
+                    }
+                    continue;
+                }
+                Item it{ c->k == TOGGLE ? Item::ITOGGLE : c->k == PRESS ? Item::IPRESS : Item::ICYCLE, c->p };
+                it.label = c->label;
+                row.push_back(it);
+            }
+            float n = (float)row.size(), room = w - 28.0f;
+            float bw = juce::jmin(BCOL - 6.0f, (room - 8.0f * (n - 1.0f)) / n), total = bw * n + 8.0f * (n - 1.0f);
+            float bx = s.fxPage >= 0 ? x + w - 14.0f - total : x + (w - total) * 0.5f, by = s.fxPage >= 0 ? ptop + 2.0f : top - 10.0f;
+            for (auto &it : row) {
+                it.r = { bx, by, bw, 48.0f };
+                L.items.push_back(it);
+                bx += bw + 8.0f;
+            }
+        } else if (!bt.empty()) {
+            float bw = BCOL - 6.0f;
             float bx = bt.size() == s.c.size() ? x + (w - bw) * 0.5f : (cx + x + w - bw) * 0.5f;
             int cells = 0;
             float extra = 0;
@@ -260,15 +288,29 @@ void key(juce::Graphics &g, Rectangle<float> r, bool lit, const juce::String &te
         g.drawImage(img, Rectangle<float>(iw, ih).withCentre(k.getCentre()), juce::RectanglePlacement::stretchToFit);
     }
     g.setColour(juce::Colours::black.withAlpha(0.7f));
-    drawLegend(g, text, k.getCentre().translated(0.6f, 0.8f), juce::jmin(11.5f, k.getHeight() * 0.42f), Face::bold, 0.06f);
+    drawLegend(g, text, k.getCentre().translated(0.6f, 0.8f), juce::jmin(13.0f, k.getHeight() * 0.42f), Face::bold, 0.06f);
     g.setColour(lit ? Colour(0xfffff3ea) : col::legend.withAlpha(0.9f));
-    drawLegend(g, text, k.getCentre(), juce::jmin(11.5f, k.getHeight() * 0.42f), Face::bold, 0.06f);
+    drawLegend(g, text, k.getCentre(), juce::jmin(13.0f, k.getHeight() * 0.42f), Face::bold, 0.06f);
+}
+
+/* the knob's pointer: an orange line on the black cap, lit from inside, its glow round it (the VST's) */
+void pointer(juce::Graphics &g, Rectangle<float> r, float pos, juce::uint32 seed)
+{
+    const juce::Point<float> c = r.getCentre();
+    const float d = r.getWidth(), R = d * 0.5f, paint_ = 0.82f + 0.14f * (0.5f + 0.5f * jitter(seed, 4));
+    float a = -2.42f + pos * 4.84f + jitter(seed, 3) * 0.035f;
+    auto p0 = c.getPointOnCircumference(R * 0.26f, a), p1 = c.getPointOnCircumference(R * 0.56f, a);
+    float lw = juce::jmax(1.5f, d * 0.05f);
+    g.setColour(Colour::fromFloatRGBA(1.0f, 0.45f, 0.08f, 0.25f * paint_));
+    g.drawLine(juce::Line<float>(p0, p1), lw * 2.6f);
+    g.setColour(Colour::fromFloatRGBA(1.0f, 0.55f + 0.1f * paint_, 0.15f, 1.0f));
+    g.drawLine(juce::Line<float>(p0, p1), lw);
 }
 
 void drawItem(juce::Graphics &g, const Item &it)
 {
     switch (it.k) {
-    case Item::IKNOB: drawKnobPointer(g, it.r, posOf(it.p), 0); break;
+    case Item::IKNOB: pointer(g, it.r, posOf(it.p), seedOf(it.p, 1)); break;
     case Item::IFADER: {
         auto cap = renderFaderCap(CAP, seedOf(it.p, 2), S * 2.0f);
         float full = (float)cap.getWidth() / (S * 2.0f);
