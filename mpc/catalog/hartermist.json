@@ -1,0 +1,13 @@
+{
+  "id": "hartermist",
+  "name": "HARTERMIST",
+  "author": "swtdr34mz",
+  "repo": "swtdr34mz-afk/HARTERMIST",
+  "kind": "instrument",
+  "license": "MPL-2.0",
+  "summary": "The MPC version of the HARTERMIST VST3: an 8-voice analogue-modelling poly in the spirit of the dark boutique polys. Two VCOs with sync and FM, a ladder filter with FFM and a high-pass, two LFOs, two envelopes, a mod matrix in every program, arpeggiator and sequencer, and four effect pages. Touch pages made for your fingers.",
+  "style": "polysynth",
+  "tags": ["analog-modelling", "polyphonic", "arpeggiator", "sequencer", "effects"],
+  "asset_pattern": "HARTERMIST-*-mpc-armv7.zip",
+  "screenshot": "https://raw.githubusercontent.com/swtdr34mz-afk/HARTERMIST/main/mpc/catalog/screenshot.png"
+}
