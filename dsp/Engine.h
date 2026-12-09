@@ -26,6 +26,7 @@
  * chunks of 16 samples: notes land on the next chunk, the matrix is worked out per chunk, what moves at audio rate
  * moves per sample. All calls from the audio thread. */
 #pragma once
+#include "swtd_vcm.h"
 #include "Dsp.h"
 #include "Fx.h"
 #include "Params.h"
@@ -118,6 +119,17 @@ private:
 
     Program prog;
     Voice V[NV];
+    swtd_vcm_card_t vcm[NV] = {};            /* VCM: each voice its own small, fixed character */
+    float vcmAmt = -1.0f;
+public:
+    void setVcm(float amount)                /* VCM, 0..1 (0: every voice alike, as before) */
+    {
+        amount = amount < 0 ? 0 : amount > 1 ? 1 : amount;
+        if (amount == vcmAmt) return;
+        vcmAmt = amount;
+        swtd_vcm_make(vcm, NV, 1, swtd_vcm_seed("hartermist"), amount);
+    }
+private:
     FxChain fx;
     int quality = 1, nVoices = 6;
     float sr = 44100.0f;

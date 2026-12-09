@@ -56,6 +56,7 @@ Engine::Engine()
 
 void Engine::prepare(double sampleRate)
 {
+    if (vcmAmt < 0) setVcm(0.0f);
     sr = (float)sampleRate;
     for (auto &v : V) {
         Voice keep = v;
@@ -956,9 +957,10 @@ void Engine::voiceChunk(Voice &v, int idx, int os)
      * VCO's expo converter a hair off (a little stretch or squeeze over the keyboard: always, as in any analog) */
     const float wonk = 0.5f * inst * std::sqrt(inst);
     const float trk1 = 0.0012f * v.vr[6] * (0.4f + inst), trk2 = 0.0012f * v.vr[7] * (0.4f + inst);
-    float s1 = v.p + semisOf(P_VCO1_TUNE, eff[P_VCO1_TUNE]) + bendS + uni + v.dr + wonk * v.vr[0] + trk1 * (v.p - 60.0f) +
+    const swtd_vcm_card_t &vk = vcm[idx];
+    float s1 = vk.cents * 0.01f + v.p + semisOf(P_VCO1_TUNE, eff[P_VCO1_TUNE]) + bendS + uni + v.dr + wonk * v.vr[0] + trk1 * (v.p - 60.0f) +
                (tgt != LT_VCO2 ? l1semi : 0.0f);
-    float s2 = v.p + semisOf(P_VCO2, eff[P_VCO2]) + dtn * dtn * 1.0f + bendS + uni + v.dr * 0.8f + wonk * v.vr[1] + trk2 * (v.p - 60.0f) +
+    float s2 = vk.cents * 0.01f + v.p + semisOf(P_VCO2, eff[P_VCO2]) + dtn * dtn * 1.0f + bendS + uni + v.dr * 0.8f + wonk * v.vr[1] + trk2 * (v.p - 60.0f) +
                (tgt != LT_VCO1 ? l1semi : 0.0f);
     float morph = clampf(eff[P_WAVE] + l2 * eff[P_L2_WAVE] * 0.75f, 0.0f, 1.0f);
     float pwb = eff[P_PW] + 0.03f * inst * v.vr[2];
@@ -972,13 +974,13 @@ void Engine::voiceChunk(Voice &v, int idx, int os)
     float g1 = 1.0f - m, g2 = m;
     float trk = P[P_TRACK] == TR_FULL ? 1.0f : P[P_TRACK] == TR_HALF ? 0.5f : 0.0f;
     float cut = eff[P_CUT] * 10.0f + trk * (v.p - 60.0f) / 12.0f + 6.0f * eff[P_L1_VCF] * eff[P_L1_VCF] * l1 +
-                0.35f * inst * v.vr[3];
+                0.35f * inst * v.vr[3] + vk.cutoff;
     float ampVel = (float)P[P_AMP_VEL] / 100.0f;
-    float amp = (1.0f - ampVel * (1.0f - v.vel)) * VOICE_GAIN / std::sqrt((float)st);
+    float amp = (1.0f - ampVel * (1.0f - v.vel)) * VOICE_GAIN / std::sqrt((float)st) * vk.level;
 
     float tg[15] = {s1, s2, cut, morph, duty, duty1, 0.55f * g1, 0.55f * g2, 0.30f * maxf(0.0f, -sn),
                     0.45f * maxf(0.0f, sn) * maxf(0.0f, sn), 6.0f * eff[P_FM] * eff[P_FM], 6.0f * eff[P_FFM] * eff[P_FFM],
-                    eff[P_RES], 9.0f * eff[P_F_ENV], amp};
+                    std::min(1.0f, eff[P_RES] + vk.reso), 9.0f * eff[P_F_ENV], amp};
     float *sv[15] = {&v.s1, &v.s2, &v.sCut, &v.sMorph, &v.sDuty, &v.sDuty1, &v.sG1, &v.sG2, &v.sSub, &v.sNoise, &v.sFm,
                      &v.sFfm, &v.sRes, &v.sEnv, &v.sAmp};
     if (!v.sOk) {

@@ -7,6 +7,9 @@ raises the version, renames "## Unreleased" to it, builds the downloads into the
 Discord post follow.
 
 ## Unreleased
+- New: VCM (settings menu > VCM): every voice gets its own small, fixed character - a few cents off, a filter a little brighter or darker, a touch louder or quieter - like a real instrument built from voice cards. OFF by default, so existing sounds stay as they are
+- New: CLAP version in every download (Windows: put the .clap into C:\Program Files\Common Files\CLAP, Linux: ~/.clap; the Mac installer does it for you)
+<!-- no-announce -->
 
 ## 1.7.0
 - New: HARTERMIST for the MPC - the same engine on 8 touch pages (VCO, LFOs, filters, envelopes, all four effect pages with their sliders named for the algorithm, arpeggiator and sequencer, the menu), the factory programs with their mod matrix and sequence as MPC programs, the Q-Links on every page
