@@ -77,8 +77,8 @@ static float freqOf(const std::vector<float> &x, size_t a, size_t b, float sr)
 static void testPrograms()
 {
     for (float sr : {44100.0f, 48000.0f, 96000.0f})
-        for (int i = 0; i < numFactory(); i++) {
-            Program p = factory(i);
+        for (int i = 0; i < numLegacy(); i++) {
+            Program p = legacy(i);
             Engine e;
             e.prepare(sr);
             e.setProgram(p);
@@ -382,7 +382,7 @@ static void testCc74()
 static void testBlocks()
 {
     /* any buffer size: the same sound */
-    Program p = factory(0);
+    Program p = legacy(0);
     Out a, b;
     for (int pass = 0; pass < 2; pass++) {
         Engine e;
@@ -427,9 +427,9 @@ static double balance(Program p)
  * sit left, a chord leaned left and wandered across; the effects as they are, so within 1.5 dB) */
 static void testBalance()
 {
-    for (int i = 0; i < numFactory(); i++)
+    for (int i = 0; i < numLegacy(); i++)
         for (int m = 0; m < NPLAYMODE; m++) {
-            Program p = factory(i);
+            Program p = legacy(i);
             if (p.p[P_ARP_ON] || p.p[P_SEQ_ON] || std::strcmp(p.name, "Resonator Tone") == 0)
                 continue;                        /* (Resonator Tone's two sides ring at different pitches on purpose) */
             p.p[P_SPREAD] = 127;
@@ -441,7 +441,8 @@ static void testBalance()
 
 int main()
 {
-    std::printf("programs (%d):\n", numFactory());
+    CHECK(hm::numFactory() == 4 && std::strcmp(hm::factory(0).name, "Init Patch") == 0, "factory: INIT + 3 SIGNATURE");
+    std::printf("programs (%d):\n", numLegacy());
     testPrograms();
     testTuning();
     testEffects();
@@ -482,19 +483,19 @@ int main()
         e.prepare(48000.0);
         std::vector<float> bl(256), br(256);
         auto go = [&](int n) { for (int d = 0; d < n; d += 256) e.render(bl.data(), br.data(), std::min(256, n - d)); };
-        const int N = numFactory();
+        const int N = numLegacy();
         for (int k = 0; k < N; k++) {
             e.panic(); go(256);
-            e.setProgram(factory(k));
+            e.setProgram(legacy(k));
             e.noteOn(0, 60, 0.8f); e.noteOn(0, 64, 0.8f);
             go(4800);
-            e.setProgram(factory((k + 1) % N));
+            e.setProgram(legacy((k + 1) % N));
             go(2400);
             e.noteOff(0, 60); e.noteOff(0, 64);
             go(48000 * 12);
             int a = e.voicesSounding();
             e.panic(); go(256);
-            e.setProgram(factory((k + 1) % N));
+            e.setProgram(legacy((k + 1) % N));
             e.noteOn(0, 60, 0.8f); e.noteOn(0, 64, 0.8f);
             go(7200);
             e.noteOff(0, 60); e.noteOff(0, 64);
@@ -506,7 +507,7 @@ int main()
 #define PSET(p, k, v) (p).p[k] = (int16_t)(v)
 #define ESET(e, k, v) (e).setParam(k, v)
 #define NON(n) e.noteOn(0, n, 0.9f)
-#define FACTI(i) factory(i)
+#define FACTI(i) legacy(i)
 
     /* crackle and NaN check (as pluginval does): every parameter at random, programs and automation; a NaN fails */
     {
@@ -517,7 +518,7 @@ int main()
         for (int it = 0; it < 120; it++) {
             Engine e;
             e.prepare(48000.0);
-            Program p = FACTI(it % numFactory());
+            Program p = FACTI(it % numLegacy());
             if (it >= 30)
                 for (int k = 0; k < NPARAM; k++) PSET(p, k, rnd(PARAMS[k].lo, PARAMS[k].hi));
             e.setProgram(p);

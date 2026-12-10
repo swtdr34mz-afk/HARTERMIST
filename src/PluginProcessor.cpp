@@ -2,6 +2,8 @@
  * Copyright (C) 2026 swtdr34mz (HARTERMIST) */
 #include "PluginProcessor.h"
 #include "PanelDialog.h"
+#include "SwtdWelcome.h"
+#include "WindowSize.h"
 #include "PluginEditor.h"
 
 using namespace hm;
@@ -44,6 +46,7 @@ HartermistProcessor::HartermistProcessor()
 {
     for (int p = 0; p < NPARAM; p++)
         params[p] = apvts.getParameter(PARAMS[p].id);
+    keepLegacyBank();
     loadUserPrograms();
     live = factory(0);
     applyProgram(factory(0), true);
@@ -251,11 +254,35 @@ bool HartermistProcessor::programFromXml(const juce::XmlElement &x, Program &p)
     return true;
 }
 
+/* the factory is now the INIT PATCH and three SIGNATURE sounds; a player who had HARTERMIST before keeps the rest,
+ * written once as their own programs into Programs/Legacy (new players start without it). Their own programs are
+ * never touched. */
+void HartermistProcessor::keepLegacyBank()
+{
+    bool usedBefore = winsize::file("HARTERMIST").existsAsFile() || pdlg::docsOrAppData().getChildFile("HARTERMIST").isDirectory();
+    if (!welcome::firstRun("HARTERMIST", usedBefore))
+        return;
+    auto folder = programFolder().getChildFile("Legacy");
+    if (!folder.createDirectory())
+        return;
+    for (int i = 0; i < numLegacy(); i++) {
+        juce::XmlElement x("HARTERMISTPROGRAM");
+        programToXml(legacy(i), x);
+        auto f = folder.getChildFile(juce::String(i + 1).paddedLeft('0', 3) + " "
+                                     + juce::File::createLegalFileName(juce::String(legacy(i).name)) + ".hartermist");
+        if (!f.existsAsFile())
+            x.writeTo(f);
+    }
+}
+
 void HartermistProcessor::loadUserPrograms()
 {
     userPrograms.clear();
     auto files = programFolder().findChildFiles(juce::File::findFiles, false, "*.hartermist");
     files.sort();
+    auto old = programFolder().getChildFile("Legacy").findChildFiles(juce::File::findFiles, false, "*.hartermist");
+    old.sort();
+    files.addArray(old);   /* (the old bank after the player's own) */
     for (auto &f : files)
         if (auto xml = juce::XmlDocument::parse(f))
             if (xml->hasTagName("HARTERMISTPROGRAM")) {

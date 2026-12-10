@@ -7,5 +7,7 @@
 namespace hm
 {
 int numFactory();
-const Program &factory(int i);
+const Program &factory(int i);                 /* INIT PATCH + three SIGNATURE sounds */
+int numLegacy();                               /* the old bank (Programs/Legacy, MPC, tests) */
+const Program &legacy(int i);
 } // namespace hm
