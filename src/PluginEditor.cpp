@@ -1574,10 +1574,27 @@ HartermistEditor::HartermistEditor(HartermistProcessor &p) : AudioProcessorEdito
         if (auto *k = dynamic_cast<Knob *>(&c)) f = k->tip(); else if (auto *k = dynamic_cast<Fader *>(&c)) f = k->tip(); else if (auto *k = dynamic_cast<Btn *>(&c)) f = k->tip();
         return f;
     });
+    if (welcome::pending("HARTERMIST")) {
+        welcome::Card::Info wi;
+        wi.plugin = "HARTERMIST";
+        wi.title = "HARTERMIST";
+        wi.glow = hmui::col::accent;
+        for (int i = 1; i < hm::numFactory() && i <= 3; i++)
+            { juce::String n(hm::factory(i).name); wi.signature.add(n.startsWith("SIG ") ? n.substring(4) : n); }
+        welcomeCard = std::make_unique<welcome::Card>(wi);
+        welcomeCard->onClose = [sp = juce::Component::SafePointer<HartermistEditor>(this)] {
+            if (sp != nullptr)
+                sp->welcomeCard.reset();
+        };
+        addAndMakeVisible(*welcomeCard);
+        welcomeCard->setBounds(getLocalBounds());
+    }
 }
 
 void HartermistEditor::resized()
 {
+    if (welcomeCard != nullptr)
+        welcomeCard->setBounds(getLocalBounds());
     help.place(0.64f, 0.03f, 0.012f);
     float s = (float)getWidth() / (float)HartermistPanel::W;
     zoom.resized();                          /* (the panel\'s scale, or the zoomed section\'s) */

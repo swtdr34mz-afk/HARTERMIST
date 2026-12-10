@@ -227,6 +227,28 @@ const std::vector<Program> &bank()
 }
 } // namespace
 
-int numFactory() { return (int)bank().size(); }
-const Program &factory(int i) { return bank()[(size_t)(i < 0 ? 0 : i >= numFactory() ? numFactory() - 1 : i)]; }
+int numLegacy() { return (int)bank().size(); }
+const Program &legacy(int i) { return bank()[(size_t)(i < 0 ? 0 : i >= numLegacy() ? numLegacy() - 1 : i)]; }
+
+/* the factory: the INIT PATCH and three SIGNATURE sounds to learn from (Moonlit Pad pad, Wild Brass poly, Huntress Bass
+ * bass) - the rest is the player's to make. The old bank stays as legacy(): Programs/Legacy for earlier players, the MPC
+ * and the tests. */
+namespace
+{
+const std::vector<Program> &factoryBank()
+{
+    static const std::vector<Program> f = [] {
+        std::vector<Program> v;
+        Program init = legacy(numLegacy() - 1);          /* (the Basic Program) */
+        std::snprintf(init.name, sizeof init.name, "Init Patch");
+        v.push_back(init);
+        for (int i : {0, 25, 17})
+            v.push_back(legacy(i));
+        return v;
+    }();
+    return f;
+}
+} // namespace
+int numFactory() { return (int)factoryBank().size(); }
+const Program &factory(int i) { return factoryBank()[(size_t)(i < 0 ? 0 : i >= numFactory() ? numFactory() - 1 : i)]; }
 } // namespace hm

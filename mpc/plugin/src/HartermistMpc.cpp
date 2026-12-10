@@ -25,6 +25,8 @@
 #include <vector>
 
 using namespace hm;
+int mpcCount() { return numFactory() + numLegacy(); }
+const Program &mpcProgram(int k) { return k < numFactory() ? factory(k) : legacy(k - numFactory()); }
 
 namespace {
 
@@ -79,8 +81,8 @@ public:
         addParam(mpc::choiceParam("quality", "Quality", { "ECO", "HIGH" }, defaultQuality()));
         addParam(mpc::boolParam("init", "Init", false));
 
-        for (int k = 0; k < numFactory(); k++) {
-            const Program &pr = factory(k);
+        for (int k = 0; k < mpcCount(); k++) {   /* the factory, then the old bank (the MPC keeps no folder) */
+            const Program &pr = mpcProgram(k);
             std::vector<float> pv((size_t)kNumParams, 0.0f);
             for (int p = 0; p < NPARAM; p++) pv[(size_t)mpcIndex(p)] = plainOf(p, pr.p[p]);
             pv[(size_t)kVoices] = (float)defaultVoices();
@@ -122,7 +124,7 @@ public:
         /* a program chosen (or the project opened): its matrix and sequence; then the MPC's values over it */
         if (initRequest.exchange(false)) { engine->setProgram(initProg); loaded = currentProgram(); for (int p = 0; p < NPARAM; p++) sent[p] = initProg.p[p]; }
         else if (currentProgram() != loaded) {
-            const Program &pr = factory(currentProgram());
+            const Program &pr = mpcProgram(currentProgram());
             engine->setProgram(pr);
             for (int p = 0; p < NPARAM; p++) sent[p] = pr.p[p];
             loaded = currentProgram();
