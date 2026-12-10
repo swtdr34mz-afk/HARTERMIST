@@ -417,6 +417,12 @@ void Delay::run(float xl, float xr, float &yl, float &yr)
         /* the input into one side, each side's echo into the other */
         ln[0].push((rl ? 0.0f : in) + softT(dmp[1].run(b, dm, isr) * f));
         ln[1].push((rl ? in : 0.0f) + softT(dmp[0].run(a, dm, isr) * f));
+        {   /* (the second side's echoes come a feedback quieter by nature: evened out, as loud on the one side as the other) */
+            const float f2 = f > 1.0f ? 1.0f : f, g = f2 > 0.35f ? f2 : 0.35f;
+            const float p1 = std::sqrt((1.0f + f2 * f2) / (1.0f + f2 * f2 / (g * g))), p2 = p1 / g;
+            a *= rl ? p2 : p1;
+            b *= rl ? p1 : p2;
+        }
         yl = a;
         yr = b;
         break;
