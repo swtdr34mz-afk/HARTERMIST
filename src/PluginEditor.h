@@ -13,6 +13,7 @@
  * amount on it (a blue arc shows it), until MENU again. */
 #pragma once
 #include "TipsText.h"
+#include "ManualText.h"
 #include "PluginProcessor.h"
 #include "ui/Look.h"
 #include "SectionZoom.h"

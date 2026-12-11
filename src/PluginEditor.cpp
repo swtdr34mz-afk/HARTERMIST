@@ -1568,6 +1568,7 @@ HartermistEditor::HartermistEditor(HartermistProcessor &p) : AudioProcessorEdito
     s = juce::jlimit(0.35, fit, s);
     sized = true;
     setSize((int)std::lround(W * s), (int)std::lround(H * s));
+    help.withManual(kManual, juce::String::fromUTF8("HARTERMIST"));
     addAndMakeVisible(help);
     help.place(0.64f, 0.03f, 0.012f);
     swtd::fitToScreen(*this);   /* never larger than the screen it opens on */
