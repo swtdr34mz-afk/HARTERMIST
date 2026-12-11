@@ -6,6 +6,7 @@
 #include "SwtdWelcome.h"
 #include "WindowSize.h"
 #include "PluginEditor.h"
+#include "SwtdFolder.h"
 
 using namespace hm;
 
@@ -214,7 +215,7 @@ void HartermistProcessor::initialize()
 
 juce::File HartermistProcessor::programFolder()
 {
-    return pdlg::docsOrAppData().getChildFile("HARTERMIST").getChildFile("Programs");
+    return swtd::folder::of("HARTERMIST").getChildFile("Programs");
 }
 
 void HartermistProcessor::programToXml(const Program &p, juce::XmlElement &x)
@@ -260,7 +261,7 @@ bool HartermistProcessor::programFromXml(const juce::XmlElement &x, Program &p)
  * never touched. */
 void HartermistProcessor::keepLegacyBank()
 {
-    bool usedBefore = winsize::file("HARTERMIST").existsAsFile() || pdlg::docsOrAppData().getChildFile("HARTERMIST").isDirectory();
+    bool usedBefore = winsize::file("HARTERMIST").existsAsFile() || swtd::folder::of("HARTERMIST").isDirectory();
     if (!welcome::firstRun("HARTERMIST", usedBefore))
         return;
     auto folder = programFolder().getChildFile("Legacy");
