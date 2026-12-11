@@ -1,6 +1,7 @@
 /* SPDX-License-Identifier: MPL-2.0
  * Copyright (C) 2026 swtdr34mz (HARTERMIST) */
 #include "PluginEditor.h"
+#include "SwtdPresets.h"
 #include "PanelDialog.h"
 #include "PatchFolderIO.h"
 #include "WindowSize.h"
@@ -893,8 +894,10 @@ void Panel::programMenu(juce::Rectangle<int> screen)
     for (int i = 0; i < numFactory(); i++)
         m.addItem(i + 1, proc.getProgramName(i), true, i == proc.getCurrentProgram());
     m.addSectionHeader("YOUR PROGRAMS");
-    for (int i = numFactory(); i < proc.programCount(); i++)
-        m.addItem(i + 1, proc.getProgramName(i), true, i == proc.getCurrentProgram());
+    swtd::presets::addGrouped(m, proc.userCategories, proc.getCurrentProgram() - numFactory(), [this](juce::PopupMenu &t, int u) {
+        int i = numFactory() + u;
+        t.addItem(i + 1, proc.getProgramName(i), true, i == proc.getCurrentProgram());
+    });
     if (proc.userPrograms.empty())
         m.addItem(-1, "(SAVE keeps the sound as a program of your own)", false, false);
     juce::Component::SafePointer<Panel> self(this);
