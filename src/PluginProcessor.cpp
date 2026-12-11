@@ -1,6 +1,7 @@
 /* SPDX-License-Identifier: MPL-2.0
  * Copyright (C) 2026 swtdr34mz (HARTERMIST) */
 #include "PluginProcessor.h"
+#include "SwtdPresets.h"
 #include "PanelDialog.h"
 #include "SwtdWelcome.h"
 #include "WindowSize.h"
@@ -278,17 +279,17 @@ void HartermistProcessor::keepLegacyBank()
 void HartermistProcessor::loadUserPrograms()
 {
     userPrograms.clear();
-    auto files = programFolder().findChildFiles(juce::File::findFiles, false, "*.hartermist");
-    files.sort();
-    auto old = programFolder().getChildFile("Legacy").findChildFiles(juce::File::findFiles, false, "*.hartermist");
-    old.sort();
-    files.addArray(old);   /* (the old bank after the player's own) */
+    userCategories.clear();
+    /* every subfolder is a category (Bass, Pads ...); loose files first, the old bank (Legacy) last */
+    auto files = swtd::presets::files(programFolder(), "*.hartermist");
     for (auto &f : files)
         if (auto xml = juce::XmlDocument::parse(f))
             if (xml->hasTagName("HARTERMISTPROGRAM")) {
                 Program p;
-                if (programFromXml(*xml, p))
+                if (programFromXml(*xml, p)) {
                     userPrograms.push_back(p);
+                    userCategories.push_back(swtd::presets::categoryOf(f, programFolder()));
+                }
             }
 }
 

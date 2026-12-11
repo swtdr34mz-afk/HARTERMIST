@@ -77,6 +77,7 @@ public:
     hm::SeqData seqCopy() const;
 
     std::vector<hm::Program> userPrograms;
+    std::vector<juce::String> userCategories;   /* the subfolder each one is in ("" = none) */
     static juce::File programFolder();
     void loadUserPrograms();
     void keepLegacyBank();
