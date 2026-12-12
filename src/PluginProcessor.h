@@ -104,6 +104,8 @@ private:
     int program = 0;
     float lastGain = -1.0f;
     bool sentMpe = false;
+    bool mpeAuto = false;   /* MPE switched on by the controller itself (not saved) */
+    int mpeHeld[17] = {}, mpeRpn[17][2] = {};   /* (MPE detection) */
     int sentMpePb = -1;
 
     mutable juce::SpinLock progLock;

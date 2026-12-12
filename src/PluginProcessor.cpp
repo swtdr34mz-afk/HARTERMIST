@@ -345,6 +345,19 @@ void HartermistProcessor::prepareToPlay(double sampleRate, int)
 void HartermistProcessor::handleMidi(const juce::MidiMessage &m)
 {
     const int ch = m.getChannel();
+    /* MPE switches itself on: the controller's MPE message (RPN 6 on channel 1), or notes held on two member
+       channels (2..16) at once */
+    if (ch >= 1 && ch <= 16) {
+        if (m.isController()) {
+            const int c = m.getControllerNumber(), v = m.getControllerValue();
+            if (c == 101) mpeRpn[ch][0] = v;
+            else if (c == 100) mpeRpn[ch][1] = v;
+            else if (c == 6 && ch == 1 && mpeRpn[1][0] == 0 && mpeRpn[1][1] == 6) mpeAuto = v > 0;
+        } else if (ch >= 2 && m.isNoteOn()) {
+            for (int c = 2; c <= 16; c++) if (c != ch && mpeHeld[c] > 0) mpeAuto = true;
+            mpeHeld[ch]++;
+        } else if (ch >= 2 && m.isNoteOff() && mpeHeld[ch] > 0) mpeHeld[ch]--;
+    }
     if (m.isNoteOn()) {
         engine.noteOn(ch, m.getNoteNumber(), m.getFloatVelocity());
         held++;
@@ -414,7 +427,7 @@ void HartermistProcessor::processBlock(juce::AudioBuffer<float> &buffer, juce::M
             sent[i] = (int16_t)v;
         }
     }
-    bool mpe = apvts.getRawParameterValue("mpe")->load() > 0.5f;
+    bool mpe = apvts.getRawParameterValue("mpe")->load() > 0.5f || mpeAuto;
     int mpb = (int)std::lround(apvts.getRawParameterValue("mpe_pb")->load());
     if (mpe != sentMpe || mpb != sentMpePb) {
         engine.setMpe(mpe, mpb);
