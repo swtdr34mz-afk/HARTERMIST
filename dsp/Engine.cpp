@@ -869,6 +869,16 @@ void Engine::voiceChunk(Voice &v, int idx, int os)
     for (int p = 0; p < NPARAM; p++)
         if (PARAMS[p].voice)
             eff[p] = norm(p, P[p]);
+    {   /* CUTOFF and RESONANCE eased (two stages of 12 ms): a host's block-rate automation and the knob's steps glide */
+        const int kp[2] = {P_CUT, P_RES};
+        float ka = v.knOk ? 1.0f - std::exp(-dt / 0.012f) : 1.0f;
+        for (int j = 0; j < 2; j++) {
+            v.kn[j][0] += (eff[kp[j]] - v.kn[j][0]) * ka;
+            v.kn[j][1] += (v.kn[j][0] - v.kn[j][1]) * ka;
+            eff[kp[j]] = v.kn[j][1];
+        }
+        v.knOk = true;
+    }
     float src[NMODSRC];
     src[MS_LFO1] = v.l1v;
     src[MS_LFO2] = v.l2v;
