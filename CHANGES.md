@@ -7,6 +7,7 @@ raises the version, renames "## Unreleased" to it, builds the downloads into the
 Discord post follow.
 
 ## Unreleased
+- Sound: more analogue - the oscillators drift slowly like real VCOs (a gentle wander every few seconds instead of a fast wobble), and a new output stage keeps big chords clean: a limiter rides the level instead of clipping, a little low-end weight, shrill highs tamed, never past -3 dBFS. <!-- no-announce -->
 
 ## 1.9.1
 - New: SKIN key at the top right - switch to CLASSIC, HARTERMIST's first panel (the brushed black face, the white-blue screen), as an extra look; the car stereo stays the default, the choice is kept for every window
