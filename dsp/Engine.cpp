@@ -1162,7 +1162,7 @@ void Engine::voiceChunk(Voice &v, int idx, int os)
 
         /* the cutoff, per sample: the envelope, FFM at audio rate */
         float oct = cur[2] + cur[13] * fe + cur[11] * (ffmNoise ? nz : y2);
-        float hz = minf(20.0f * fexp2(clampf(oct, -0.5f, 10.3f)), wmax);
+        float hz = minf(20.0f * fexp2(clampf(oct, -4.0f, 10.3f)), wmax);   /* (shut: down to about 1 Hz, so nothing - not the start of a note - gets through) */
         float res = cur[12], y;
         x *= dg;
         if (!lp12) {
