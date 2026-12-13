@@ -360,6 +360,9 @@ void HartermistProcessor::handleMidi(const juce::MidiMessage &m)
             mpeHeld[ch]++;
         } else if (ch >= 2 && m.isNoteOff() && mpeHeld[ch] > 0) mpeHeld[ch]--;
     }
+    /* a learned CC moves its control (before the fixed CCs; an MPE member channel's CCs stay the note's) */
+    if (midiLearn.handle(m, *this, ch >= 2 && (mpeAuto || apvts.getRawParameterValue("mpe")->load() > 0.5f)))
+        return;
     if (m.isNoteOn()) {
         engine.noteOn(ch, m.getNoteNumber(), m.getFloatVelocity());
         held++;
@@ -534,6 +537,7 @@ void HartermistProcessor::getStateInformation(juce::MemoryBlock &destData)
     state.setProperty("uiScale", (double)uiScale.load(), nullptr);
     state.setProperty("uiScaleSet", uiScaleSet.load(), nullptr);
     state.setProperty("sliderPage", sliderPage.load(), nullptr);
+    midiLearn.save(state, *this);
     std::unique_ptr<juce::XmlElement> xml(state.createXml());
     auto *pg = xml->createNewChildElement("HARTERMISTPROGRAM");
     programToXml(currentProgram(), *pg);
@@ -553,6 +557,7 @@ void HartermistProcessor::setStateInformation(const void *data, int sizeInBytes)
         xml->removeChildElement(pg, true);
     }
     auto state = juce::ValueTree::fromXml(*xml);
+    midiLearn.load(state, *this);
     program = juce::jlimit(0, juce::jmax(0, programCount() - 1), (int)state.getProperty("program", 0));
     uiScale = (float)(double)state.getProperty("uiScale", 0.8);
     uiScaleSet = (bool)state.getProperty("uiScaleSet", false);

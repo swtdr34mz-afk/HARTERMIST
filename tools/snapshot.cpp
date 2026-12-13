@@ -38,6 +38,24 @@ int main(int argc, char **argv)
         proc.getStateInformation(st);
         proc.setStateInformation(st.getData(), (int)st.getSize());
         std::printf("processed: peak %.3f, state %d bytes, %d programs\n", peak, (int)st.getSize(), proc.getNumPrograms());
+        /* the plugin's own MIDI learn: learn FADE IN, CC 20 moves it, the project keeps it */
+        {
+            const int idx = proc.param(hm::P_L1_FADE)->getParameterIndex();
+            const float before = proc.param(hm::P_L1_FADE)->getValue();
+            proc.midiLearn.learn(idx);
+            juce::MidiBuffer m;
+            m.addEvent(juce::MidiMessage::controllerEvent(1, 20, 100), 0);
+            buf.clear();
+            proc.processBlock(buf, m);
+            juce::MemoryBlock st2;
+            proc.getStateInformation(st2);
+            proc.midiLearn.forget(idx);
+            proc.setStateInformation(st2.getData(), (int)st2.getSize());
+            std::printf("midi learn: FADE IN %.3f -> %.3f by CC20, kept after reload: %s\n", before, proc.param(hm::P_L1_FADE)->getValue(),
+                        proc.midiLearn.ccFor(idx) == 20 ? "yes" : "NO");
+            proc.midiLearn.forget(idx);
+            proc.param(hm::P_L1_FADE)->setValueNotifyingHost(before);
+        }
     }
     std::unique_ptr<juce::AudioProcessorEditor> ed(proc.createEditor());
     ed->setSize(HartermistPanel::W, HartermistPanel::H);
@@ -94,6 +112,16 @@ int main(int argc, char **argv)
     juce::FileOutputStream os(f);
     juce::PNGImageFormat().writeImageToStream(img, os);
     std::printf("wrote %s (%d x %d)\n", f.getFullPathName().toRawUTF8(), img.getWidth(), img.getHeight());
+    if (std::getenv("HM_SKINSWITCH") != nullptr) {   /* SKIN pressed: the other look, then back */
+        static_cast<HartermistEditor *>(ed.get())->switchSkin();
+        auto im2 = ed->createComponentSnapshot(ed->getLocalBounds(), true, scale);
+        juce::File f2 = f.getSiblingFile(f.getFileNameWithoutExtension() + "-switched.png");
+        f2.deleteFile();
+        juce::FileOutputStream os2(f2);
+        juce::PNGImageFormat().writeImageToStream(im2, os2);
+        static_cast<HartermistEditor *>(ed.get())->switchSkin();
+        std::printf("skin switched and back: %s\n", f2.getFileName().toRawUTF8());
+    }
     ed.reset();
     return 0;
 }

@@ -59,10 +59,14 @@ public:
         virtual void poll() = 0;
     };
 
+    void rebuild();                             /* (the skin changed: the parts made again) */
+    std::function<void()> onSkin;               /* (the SKIN key: the editor switches the look) */
+
 private:
     void timerCallback() override;
     void build();
-    void paintPrint(juce::Graphics &);           /* the silk-screen: lines, legends, rungs, the plates */
+    void paintPrint(juce::Graphics &);
+    void paintPrintClassic(juce::Graphics &);     /* (the CLASSIC skin's) */           /* the silk-screen: lines, legends, rungs, the plates */
     std::vector<juce::Point<float>> hot;        /* where hands go: the wear */
 
     hmui::Look look;
@@ -80,7 +84,9 @@ class HartermistEditor : public juce::AudioProcessorEditor
 public:
     explicit HartermistEditor(HartermistProcessor &);
     void resized() override;
-    bool sized = false;                      /* (resizes during the constructor keep nothing) */
+    bool sized = false;
+    void switchSkin();                       /* SKIN: the car stereo <-> CLASSIC (every open window) */
+    void applySkin();                      /* (resizes during the constructor keep nothing) */
 
 private:
     HartermistProcessor &proc;

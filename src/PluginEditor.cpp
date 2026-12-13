@@ -6,6 +6,7 @@
 #include "PatchFolderIO.h"
 #include "WindowSize.h"
 #include "ui/Render.h"
+#include "ui/LookClassic.h"
 
 using namespace hmui;
 using namespace hm;
@@ -15,10 +16,12 @@ namespace
 {
 constexpr int P_MASTER = -2;                     /* (the MASTER knob: the global volume, not the program's) */
 /* the sliders' travel: the cap's centre at the top and at the bottom */
-constexpr float FT = 497.0f, FB = 711.0f, CAP = 40.0f;
+constexpr float FT = 497.0f, FB = 711.0f;
+inline float capD() { return hmui::classicSkin ? 36.0f : 40.0f; }   /* (the slider cap: round in CLASSIC) */
 /* HARTERMIST's own order, left to right: the control block (screen, transport, the five sliders), LFO, VCO, VCF, then
  * OUTPUT over ENV. (The parts are placed by their x within their section: nx() moves a section to its place.) */
-inline float nx(float x) { return x >= 1370.0f ? x - 1359.0f : x + 395.0f; }
+inline bool classic() { return hmui::classicSkin; }
+inline float nx(float x) { return classic() ? x : x >= 1370.0f ? x - 1359.0f : x + 395.0f; }
 /* the sections' plates, set into the panel */
 struct Plate {
     float x0, y0, x1, y1;
@@ -37,16 +40,14 @@ juce::RangedAudioParameter *paramOf(HartermistProcessor &proc, int p)
     return p >= 0 ? proc.param(p) : nullptr;
 }
 
-/* a right click: the host's own menu for the parameter (MIDI learn, automation, ...); it never changes the value.
- * (In the standalone app, or a host without such a menu: nothing.) */
-void hostMenu(juce::Component &c, juce::RangedAudioParameter *p)
+/* a right click: the plugin's own MIDI Learn / Forget MIDI, then the host's items (automation, its MIDI learn ...) in
+ * one menu at the mouse (SwtdMidiLearn.h; the host's own native menu landed off to the side in FL Studio). It never
+ * changes the value. */
+void hostMenu(juce::Component &c, const juce::MouseEvent &e, juce::RangedAudioParameter *p)
 {
-    if (p == nullptr)
-        return;
-    if (auto *ed = c.findParentComponentOfClass<juce::AudioProcessorEditor>())
-        if (auto *ctx = ed->getHostContext())
-            if (auto menu = ctx->getContextMenuForParameter(p))
-                menu->showNativeMenu(ed->getMouseXYRelative());
+    if (juce::Desktop::getInstance().getDisplays().getPrimaryDisplay() == nullptr)
+        return;                                  /* (no screen at all: the headless picture tool) */
+    swtd::MidiLearn::showMenu(c, e, p);
 }
 
 /* ------------------------------------------------------------------- what a control does when moved --- */
@@ -165,7 +166,7 @@ public:
         auto full = getLocalBounds().toFloat();
         if (body.isNull() || std::fabs(sc - bodyScale) > 0.01f) {
             bodyScale = sc;
-            body = renderKnob(d, kind, seed, sc);
+            body = classic() ? cl::renderKnob(d, kind, seed, sc) : renderKnob(d, kind, seed, sc);
         }
         g.drawImage(body, full, juce::RectanglePlacement::stretchToFit);
         auto r = juce::Rectangle<float>(d, d).withCentre(full.getCentre());
@@ -189,7 +190,7 @@ public:
         rightClick = e.mods.isPopupMenu();
         if (rightClick) {
             if (kind != 2)
-                hostMenu(*this, paramOf(mv.panel.proc, mv.which()));
+                hostMenu(*this, e, paramOf(mv.panel.proc, mv.which()));
             return;
         }
         startY = e.position.y;
@@ -272,8 +273,16 @@ private:
             g.drawEllipse(Rectangle<float>(R * 0.11f, R * 0.11f).withCentre(p.translated(0.4f, 0.5f)), 0.5f);
             return;
         }
-        /* an orange line on the black cap, lit from inside (its glow round it) */
         float a = -2.42f + pos * 4.84f + angleOff;
+        if (classic()) {                         /* (CLASSIC: the white line on the skirt) */
+            auto p0 = c.getPointOnCircumference(R * 0.71f, a), p1 = c.getPointOnCircumference(R * 0.965f, a);
+            g.setColour(Colours::black.withAlpha(0.5f));
+            g.drawLine(juce::Line<float>(p0, p1).withShortenedStart(-0.3f), jmax(1.8f, d * 0.058f));
+            g.setColour(Colour::fromFloatRGBA(0.95f, 0.95f, 0.93f, paint_));
+            g.drawLine(juce::Line<float>(p0, p1), jmax(1.4f, d * 0.045f));
+            return;
+        }
+        /* an orange line on the black cap, lit from inside (its glow round it) */
         auto p0 = c.getPointOnCircumference(R * 0.26f, a), p1 = c.getPointOnCircumference(R * 0.56f, a);
         float lw = jmax(1.5f, d * 0.05f);
         g.setColour(Colour::fromFloatRGBA(1.0f, 0.45f, 0.08f, 0.25f * paint_));
@@ -318,7 +327,7 @@ public:
         float sc = g.getInternalContext().getPhysicalPixelScaleFactor();
         if (cap.isNull() || std::fabs(sc - capScale) > 0.01f) {
             capScale = sc;
-            cap = renderFaderCap(CAP, seed, sc);
+            cap = classic() ? cl::renderFaderCap(capD(), seed, sc) : renderFaderCap(capD(), seed, sc);
         }
         float full = (float)cap.getWidth() / sc;
         g.drawImage(cap, juce::Rectangle<float>(full, full).withCentre({cx, y}), juce::RectanglePlacement::stretchToFit);
@@ -336,7 +345,7 @@ public:
     {
         rightClick = e.mods.isPopupMenu();
         if (rightClick) {
-            hostMenu(*this, paramOf(mv.panel.proc, mv.which()));
+            hostMenu(*this, e, paramOf(mv.panel.proc, mv.which()));
             return;
         }
         startY = e.position.y;
@@ -393,6 +402,8 @@ public:
     bool hitTest(int x, int y) override
     {
         auto c = getLocalBounds().toFloat().getCentre();
+        if (classic())                           /* (CLASSIC: a round dome) */
+            return c.getDistanceFrom({(float)x, (float)y}) <= 19.0f;
         return std::fabs((float)x - c.x) <= KW * 0.5f + 3.0f && std::fabs((float)y - c.y) <= KH * 0.5f + 3.0f;
     }
     static constexpr float KW = 48.0f, KH = 26.0f;
@@ -405,8 +416,8 @@ public:
         float sc = g.getInternalContext().getPhysicalPixelScaleFactor();
         if (off.isNull() || std::fabs(sc - imgScale) > 0.01f) {
             imgScale = sc;
-            off = renderKey(KW, KH, seed, sc, false);
-            on = renderKey(KW, KH, seed, sc, true);
+            off = classic() ? cl::renderButton(30.0f, seed, sc, false) : renderKey(KW, KH, seed, sc, false);
+            on = classic() ? cl::renderButton(30.0f, seed, sc, true) : renderKey(KW, KH, seed, sc, true);
         }
         auto place = [&](const juce::Image &im) {
             return juce::Rectangle<float>((float)im.getWidth() / sc, (float)im.getHeight() / sc).withCentre(c);
@@ -435,7 +446,7 @@ public:
     void mouseDown(const juce::MouseEvent &e) override
     {
         if (e.mods.isPopupMenu()) {
-            hostMenu(*this, param);
+            hostMenu(*this, e, param);
             return;                              /* (a right click never presses it) */
         }
         down = true;
@@ -470,6 +481,46 @@ public:
 };
 
 /* ------------------------------------------------------------------------------ the screen --- */
+/* SKIN, top right: switches the look between the car stereo and CLASSIC (the first panel). Drawn in the look it is in:
+ * a small rubber key with an orange slit, or a label turned inside out */
+class SkinKey : public juce::Component
+{
+public:
+    std::function<void()> onClick;
+    void paint(juce::Graphics &g) override
+    {
+        using namespace juce;
+        auto r = getLocalBounds().toFloat().reduced(1.0f);
+        if (classic()) {
+            g.setColour(cl::col::plate.withAlpha(over ? 1.0f : 0.88f));
+            g.fillRoundedRectangle(r, 2.5f);
+            g.setColour(Colour(0xff141416));
+            cl::drawTechno(g, "SKIN", r.getCentre(), 9.0f);
+            return;
+        }
+        g.setColour(Colours::black.withAlpha(0.7f));
+        g.fillRoundedRectangle(r.translated(0.0f, 1.5f), 4.0f);
+        g.setGradientFill(ColourGradient(Colour(over ? 0xff34343a : 0xff2a2a2f), r.getX(), r.getY(), Colour(0xff121215), r.getX(), r.getBottom(), false));
+        g.fillRoundedRectangle(r, 4.0f);
+        g.setColour(Colours::white.withAlpha(0.10f));
+        g.drawRoundedRectangle(r.reduced(0.5f), 4.0f, 1.0f);
+        g.setColour(col::accent);
+        g.fillRoundedRectangle(r.getCentreX() - 9.0f, r.getY() + 3.0f, 18.0f, 2.0f, 1.0f);
+        g.setColour(col::legend);
+        drawLegend(g, "SKIN", {r.getCentreX(), r.getCentreY() + 2.5f}, 8.5f, Face::heavy, 0.12f);
+    }
+    void mouseEnter(const juce::MouseEvent &) override { over = true; repaint(); }
+    void mouseExit(const juce::MouseEvent &) override { over = false; repaint(); }
+    void mouseUp(const juce::MouseEvent &e) override
+    {
+        if (!e.mods.isPopupMenu() && getLocalBounds().contains(e.getPosition()) && onClick)
+            juce::MessageManager::callAsync([f = onClick] { f(); });   /* (after this key is gone: the panel builds anew) */
+    }
+
+private:
+    bool over = false;
+};
+
 class Oled : public juce::Component, public Panel::Live
 {
 public:
@@ -505,9 +556,83 @@ public:
         }
     }
     std::array<float, 8> levels{};
+    /* CLASSIC: the first panel's OLED (white-blue, the squared letters) */
+    void paintClassic(juce::Graphics &g)
+    {
+        using namespace juce;
+        auto r = getLocalBounds().toFloat();
+        g.setColour(Colour(0xff0a0a0c));
+        g.fillRoundedRectangle(r, 4.0f);
+        auto glass = r.reduced(5.0f);
+        g.setColour(cl::col::oledBg);
+        g.fillRect(glass);
+        if (lines.size() < 1)
+            return;
+        auto in = glass.reduced(7.0f, 5.0f);
+        const String kind = lines[0];
+        auto txt = [&](const String &s, Rectangle<float> a, float h, Justification j, Colour c = cl::col::oled) {
+            g.setColour(c);
+            g.setFont(font(Face::mono, h));
+            g.drawText(s, a, j, true);
+        };
+        struct Glass {
+            Oled &o;
+            Graphics &g;
+            Rectangle<float> r;
+            ~Glass() { o.glass(g, r); }
+        } glassOver{*this, g, glass};
+        if (kind == "COLS") {
+            auto top = in.removeFromTop(17.0f);
+            txt(lines[1], top, 14.0f, Justification::centredLeft);
+            txt(lines[2], top, 12.0f, Justification::centredRight, cl::col::oledDim.brighter(0.6f));
+            g.setColour(cl::col::oledDim);
+            g.drawHorizontalLine((int)(top.getBottom() + 2.0f), in.getX(), in.getRight());
+            in.removeFromTop(5.0f);
+            float cw = in.getWidth() / 5.0f;
+            for (int i = 0; i < 5; i++) {
+                auto c = Rectangle<float>(in.getX() + cw * (float)i, in.getY(), cw, in.getHeight());
+                bool hi = lines[13] == String(i);
+                if (hi) {
+                    g.setColour(cl::col::oled.withAlpha(0.18f));
+                    g.fillRect(c.reduced(1.0f, 0.0f));
+                }
+                txt(lines[3 + i], c.removeFromTop(c.getHeight() * 0.5f), 11.5f, Justification::centred, hi ? cl::col::oled : cl::col::oled.withAlpha(0.75f));
+                txt(lines[8 + i], c, 11.5f, Justification::centred);
+            }
+            return;
+        }
+        if (kind == "BIG") {
+            /* (the car stereo's PRESET lines, in the first screen's order: place big, name and tempo under it) */
+            String l1 = lines[1], l2 = lines[2], big = lines[3], b1 = lines[4], b2 = lines.size() > 5 ? lines[5] : String();
+            if (l1 == "PRESET") {
+                big = lines[4].upToFirstOccurrenceOf(" ", false, false);
+                b1 = lines[3];
+                b2 = lines[4].fromFirstOccurrenceOf(" ", false, false).replace("BPM", " BPM");
+            }
+            auto top = in.removeFromTop(15.0f);
+            txt(l1, top, 12.0f, Justification::centredLeft, cl::col::oledDim.brighter(0.7f));
+            txt(l2, top, 12.0f, Justification::centredRight, cl::col::oledDim.brighter(0.7f));
+            auto bot = in.removeFromBottom(15.0f);
+            g.setColour(cl::col::oledDim);
+            g.drawHorizontalLine((int)(bot.getY() - 1.0f), in.getX(), in.getRight());
+            txt(b1, bot, 12.0f, Justification::centredLeft);
+            txt(b2, bot, 12.0f, Justification::centredRight);
+            auto mid = in;
+            float h = juce::jmin(mid.getHeight() * 0.62f, 30.0f);
+            float w = cl::technoWidth(big, h, 0.2f);
+            if (w > mid.getWidth() - 6.0f)
+                h *= (mid.getWidth() - 6.0f) / w;
+            g.setColour(cl::col::oled);
+            cl::drawTechno(g, big, mid.getCentre(), h, juce::jmax(1.6f, h / 6.0f), 0.2f);
+        }
+    }
     void paint(juce::Graphics &g) override
     {
         using namespace juce;
+        if (classic()) {
+            paintClassic(g);
+            return;
+        }
         auto r = getLocalBounds().toFloat();
         /* the window: a chrome-edged bezel, the smoked glass, the backlit LCD under it */
         g.setColour(Colours::black);
@@ -778,10 +903,6 @@ Panel::HartermistPanel(HartermistProcessor &p) : proc(p)
     setOpaque(true);
     setLookAndFeel(&look);
     build();
-    /* PHONE: the phone remote's QR code, in OUTPUT under its knobs */
-    phone = proc.remote.makeButton(hmui::col::legend, juce::Colour(0xff1f1912), swtd::remote::Remote::Style::flat);
-    phone->setBounds(1553, 330, 90, 24);
-    addAndMakeVisible(*phone);
     startTimerHz(30);
 }
 Panel::~HartermistPanel()
@@ -1077,6 +1198,21 @@ void Panel::saveDialog()
 }
 
 /* ------------------------------------------------------------------------------- the build --- */
+/* the skin changed: every part made again in the new look and place */
+void Panel::rebuild()
+{
+    live.clear();
+    parts.clear();
+    phone.reset();
+    hot.clear();
+    background = {};
+    backgroundScale = 0.0f;
+    build();
+    for (auto *l : live)                         /* (shown at once, not at the next tick) */
+        l->poll();
+    repaint();
+}
+
 void Panel::build()
 {
     using juce::Rectangle;
@@ -1173,8 +1309,13 @@ void Panel::build()
     fader(1002, P(P_FFM));
 
     /* OUTPUT: MASTER, SPREAD */
-    knob(1130, 196, P(P_MASTER), 66);
-    knob(1270, 196, P(P_SPREAD), 66);
+    if (classic()) {                             /* (CLASSIC: on their plate under the name) */
+        knob(1150, 262, P(P_MASTER), 58);
+        knob(1293, 262, P(P_SPREAD), 58);
+    } else {
+        knob(1130, 196, P(P_MASTER), 66);
+        knob(1270, 196, P(P_SPREAD), 66);
+    }
 
     /* ENV: the sliders the filter's, or (VCA lit) the VCA's; held: one shared (flashing) */
     {
@@ -1197,6 +1338,9 @@ void Panel::build()
     /* the screen, the encoder */
     {
         auto *o = add<Oled>(*this);
+        if (classic())
+        o->setBounds(1405, 198, 212, 112);
+    else
         o->setBounds(30, 72, 362, 138);
         o->onClick = [this, o](const juce::MouseEvent &) {
             if (modSrc >= 0) {
@@ -1208,7 +1352,7 @@ void Panel::build()
             else
                 programMenu(o->getScreenBounds());
         };
-        auto *enc = knob(1569, 276, [] { return -1; }, 80, 2);
+        auto *enc = classic() ? knob(1698, 252, [] { return -1; }, 92, 2) : knob(1569, 276, [] { return -1; }, 80, 2);
         enc->onTurn = [this](int d) { encoderTurn(d); };
         enc->onPress = [this](const juce::MouseEvent &e) { encoderPress(e); };
     }
@@ -1256,11 +1400,261 @@ void Panel::build()
     for (int i = 0; i < 5; i++)
         fader(sx[i], [this, i] { return sliderParam(i); });
 
+    /* PHONE: the phone remote's QR code (car stereo: in OUTPUT under its knobs; CLASSIC: beside the box under the name) */
+    if (classic()) {
+        phone = proc.remote.makeButton(juce::Colour(0xffe6e6e2), juce::Colour(0xff121212), swtd::remote::Remote::Style::flat);
+        phone->setBounds(1074, 190, 90, 24);
+    } else {
+        phone = proc.remote.makeButton(hmui::col::legend, juce::Colour(0xff1f1912), swtd::remote::Remote::Style::flat);
+        phone->setBounds(1553, 330, 90, 24);
+    }
+    addAndMakeVisible(*phone);
+    auto *skin = add<SkinKey>();
+    skin->setBounds(classic() ? juce::Rectangle<int>(1690, 17, 58, 22) : juce::Rectangle<int>(1687, 19, 58, 24));
+    skin->onClick = [sp = juce::Component::SafePointer<Panel>(this)] {
+        if (sp != nullptr && sp->onSkin)
+            sp->onSkin();
+    };
 }
 
 /* ---------------------------------------------------------------------------- the background --- */
+/* CLASSIC: the first panel's silk-screen (as it was up to 1.4.3) */
+void Panel::paintPrintClassic(juce::Graphics &g)
+{
+    using namespace juce;
+    const float LW = 2.4f, RR = 14.0f;
+    g.setColour(cl::col::legend);
+    /* the sections' lines: a left side, the top, a right side, rounded where they meet */
+    auto frame = [&](float x0, float y0, float x1, float yb, bool left, bool right) {
+        Path p;
+        if (left) {
+            p.startNewSubPath(x0, yb);
+            p.lineTo(x0, y0 + RR);
+            p.quadraticTo(x0, y0, x0 + RR, y0);
+        } else
+            p.startNewSubPath(x0, y0);
+        if (right) {
+            p.lineTo(x1 - RR, y0);
+            p.quadraticTo(x1, y0, x1, y0 + RR);
+            p.lineTo(x1, yb);
+        } else
+            p.lineTo(x1, y0);
+        g.strokePath(p, PathStrokeType(LW, PathStrokeType::curved, PathStrokeType::rounded));
+    };
+    auto dashed = [&](Point<float> a, Point<float> b) {
+        Path p;
+        p.startNewSubPath(a);
+        p.lineTo(b);
+        const float d[2] = {10.0f, 7.0f};
+        PathStrokeType(LW).createDashedStroke(p, p, d, 2);
+        g.fillPath(p);
+    };
+    frame(18, 60, 335, 770, true, true);
+    frame(345, 60, 727, 770, true, true);
+    frame(738, 60, 1045, 770, true, false);
+    frame(1055, 405, 1350, 770, true, false);
+    g.drawLine(1377, 212, 1377, 770, LW);
+    g.drawLine(1762, 212, 1762, 770, LW);
+    dashed({178, 72}, {178, 382});
+    /* HIGH PASS: dashed, its corner rounded */
+    {
+        Path p;
+        p.startNewSubPath(745, 428);
+        p.lineTo(880, 428);
+        p.quadraticTo(895, 428, 895, 443);
+        p.lineTo(895, 770);
+        const float d[2] = {10.0f, 7.0f};
+        PathStrokeType(LW).createDashedStroke(p, p, d, 2);
+        g.fillPath(p);
+    }
+    /* the bottom: two long lines (the swtdr34mz tag where the maker's name would be) */
+    g.drawLine(445, 813, 1762, 813, LW);
+    g.drawLine(445, 836, 1762, 836, LW);
+    drawTag(g, {24.0f, 790.0f, 400.0f, 48.0f}, true);
+
+    /* titles and legends */
+    const float LH = 11.5f, TH = 17.0f;
+    auto L = [&](const String &t, float x, float y, float h = 11.5f) {
+        g.setColour(cl::col::legend);
+        cl::drawTechno(g, t, {x, y}, h);
+    };
+    L("LFO 1", 97, 84, TH);
+    L("LFO 2", 245, 84, TH);
+    L("VCO", 535, 84, TH);
+    L("VCF", 900, 84, TH);
+    L("ENV", 1180, 430, TH);
+    L("FADE IN", 95, 222);
+    L("XMOD", 240, 222);
+    L("RATE", 95, 374);
+    L("RATE", 240, 374);
+    cl::drawInvLabel(g, {38.0f, 447.0f, 58.0f, 22.0f}, "1/2", LH);
+    L("WAV", 140, 458);
+    L("WAV", 212, 458);
+    L("SYNC", 284, 458);
+    /* the VCO's knobs */
+    L("OFF", 404, 101, 9.5f);
+    g.setColour(cl::col::legend);
+    g.drawLine(404, 110, 404, 120, 2.0f);
+    {
+        Path p = cl::technoPath("SUB", 9.5f);
+        p.applyTransform(AffineTransform::translation(-cl::technoWidth("SUB", 9.5f) * 0.5f, -4.75f).rotated(-1.0f).translated(368, 128));
+        g.strokePath(p, PathStrokeType(1.5f, PathStrokeType::curved, PathStrokeType::rounded));
+        Path q = cl::technoPath("NOISE", 9.5f);
+        q.applyTransform(AffineTransform::translation(-cl::technoWidth("NOISE", 9.5f) * 0.5f, -4.75f).rotated(1.0f).translated(446, 131));
+        g.strokePath(q, PathStrokeType(1.5f, PathStrokeType::curved, PathStrokeType::rounded));
+    }
+    L("1/2", 655, 98, 9.5f);
+    g.setColour(cl::col::legend);
+    g.drawLine(655, 107, 655, 117, 2.0f);
+    {
+        Path p = cl::technoPath("VCO1", 9.5f);
+        p.applyTransform(AffineTransform::translation(-cl::technoWidth("VCO1", 9.5f) * 0.5f, -4.75f).rotated(-1.45f).translated(617, 150));
+        g.strokePath(p, PathStrokeType(1.5f, PathStrokeType::curved, PathStrokeType::rounded));
+        Path q = cl::technoPath("VCO2", 9.5f);
+        q.applyTransform(AffineTransform::translation(-cl::technoWidth("VCO2", 9.5f) * 0.5f, -4.75f).rotated(1.45f).translated(693, 150));
+        g.strokePath(q, PathStrokeType(1.5f, PathStrokeType::curved, PathStrokeType::rounded));
+    }
+    /* the WAVE ring: two arcs (VCO 1 outside, VCO 2 inside), the waves along them: saw, square, triangle */
+    {
+        g.setColour(cl::col::legend);
+        const Point<float> c(530, 300);
+        const float a0 = -2.45f, a1 = 2.45f;
+        for (float rr : {112.0f, 88.0f}) {
+            Path p;
+            p.addCentredArc(c.x, c.y, rr, rr, 0.0f, a0, a1, true);
+            g.strokePath(p, PathStrokeType(2.2f));
+        }
+        /* the ends cut toward the knob */
+        for (float a : {a0, a1})
+            g.drawLine(juce::Line<float>(c.getPointOnCircumference(112.0f, a), c.getPointOnCircumference(62.0f, a)), 2.2f);
+        auto wave = [&](int kind, Point<float> at, float s) {
+            Path w;
+            if (kind == 0) {                     /* the saw (falling) */
+                w.startNewSubPath(at.x - s, at.y + s * 0.6f);
+                w.lineTo(at.x - s, at.y - s * 0.6f);
+                w.lineTo(at.x + s, at.y + s * 0.6f);
+            } else if (kind == 1) {              /* the square */
+                w.startNewSubPath(at.x - s, at.y + s * 0.6f);
+                w.lineTo(at.x - s * 0.4f, at.y + s * 0.6f);
+                w.lineTo(at.x - s * 0.4f, at.y - s * 0.6f);
+                w.lineTo(at.x + s * 0.4f, at.y - s * 0.6f);
+                w.lineTo(at.x + s * 0.4f, at.y + s * 0.6f);
+                w.lineTo(at.x + s, at.y + s * 0.6f);
+            } else {                             /* the triangle */
+                w.startNewSubPath(at.x - s, at.y + s * 0.6f);
+                w.lineTo(at.x, at.y - s * 0.6f);
+                w.lineTo(at.x + s, at.y + s * 0.6f);
+            }
+            g.strokePath(w, PathStrokeType(1.7f, PathStrokeType::curved, PathStrokeType::rounded));
+        };
+        for (int ring = 0; ring < 2; ring++) {
+            float rr = ring ? 76.0f : 100.0f;
+            wave(0, c.getPointOnCircumference(rr, -2.05f), 7.0f);
+            wave(1, c.getPointOnCircumference(rr, 0.0f).translated(ring ? 0.0f : 12.0f, 0.0f), 7.0f);
+            wave(2, c.getPointOnCircumference(rr, 2.05f), 7.0f);
+        }
+        /* VCO1, VCO2 along their rings */
+        for (int ring = 0; ring < 2; ring++) {
+            const String t = ring ? "VCO2" : "VCO1";
+            float rr = ring ? 76.0f : 100.0f, a = ring ? -0.62f : -0.5f;
+            Path p = cl::technoPath(t, 8.5f);
+            p.applyTransform(AffineTransform::translation(-cl::technoWidth(t, 8.5f) * 0.5f, -4.25f).rotated(a).translated(c.getPointOnCircumference(rr, a)));
+            g.strokePath(p, PathStrokeType(1.4f, PathStrokeType::curved, PathStrokeType::rounded));
+        }
+        L("WAVE", 535, 404);
+    }
+    cl::drawInvLabel(g, {358.0f, 447.0f, 66.0f, 22.0f}, "SYNC", LH);
+    cl::drawInvLabel(g, {648.0f, 447.0f, 66.0f, 22.0f}, "ENV", LH);
+    const char *vl[5] = {"VCO2", "DTN", "GLD", "PW", "FM"};
+    const float vx[5] = {385, 458, 530, 603, 677};
+    for (int i = 0; i < 5; i++)
+        L(vl[i], vx[i], 755);
+    L("VCO", 67, 755);
+    L("VCF", 133, 755);
+    L("WAVE", 205, 755);
+    L("PW", 280, 755);
+    /* VCF */
+    L("CUT", 830, 262);
+    L("RES", 968, 341);
+    L("12DB", 785, 370);
+    L("TRK", 855, 370);
+    L("HIGH PASS", 820, 458);
+    cl::drawInvLabel(g, {963.0f, 447.0f, 76.0f, 22.0f}, "NOISE", LH);
+    L("CUT", 783, 755);
+    L("RES", 857, 755);
+    L("ENV", 930, 755);
+    L("FFM", 1002, 755);
+    /* the name, as a maker sets its own, and under it what it is */
+    {
+        g.setColour(cl::col::legend);
+        const String name = "HARTERMIST";
+        float h = 64.0f, w = cl::technoWidth(name, h, 0.18f);
+        Path p = cl::technoPath(name, h, 0.18f);
+        p.applyTransform(AffineTransform::translation(1412.0f - w * 0.5f, 72.0f));
+        g.strokePath(p, PathStrokeType(9.5f, PathStrokeType::curved, PathStrokeType::rounded));
+        cl::drawTechno(g, "6 VOICE ANALOG SYNTHESIZER", {1412.0f, 175.0f}, 12.0f, 2.0f, 1.25f);
+    }
+    /* MASTER, SPREAD: their plate */
+    {
+        auto plate = Rectangle<float>(1073.0f, 272.0f, 287.0f, 103.0f);
+        g.setColour(Colours::black.withAlpha(0.5f));
+        g.fillRoundedRectangle(plate.translated(0.0f, 2.0f), 5.0f);
+        g.setColour(cl::col::plate);
+        g.fillRoundedRectangle(plate, 5.0f);
+        g.setColour(Colour(0xff1a1a1c));
+        cl::drawTechno(g, "MASTER", {1150.0f, 327.0f}, LH);
+        cl::drawTechno(g, "SPREAD", {1293.0f, 327.0f}, LH);
+        g.fillRoundedRectangle(1198.0f, 304.0f, 10.0f, 4.0f, 1.5f);
+        g.fillRoundedRectangle(1212.0f, 304.0f, 10.0f, 4.0f, 1.5f);
+        g.setColour(Colour(0xff6a6a6a));
+        g.fillRoundedRectangle(1210.0f, 232.0f, 10.0f, 4.0f, 1.5f);
+        g.fillRoundedRectangle(1224.0f, 232.0f, 10.0f, 4.0f, 1.5f);
+    }
+    /* ENV */
+    g.setColour(cl::col::legend);
+    L("VCA", 1323, 458);
+    const char *el[4] = {"A", "D", "S", "R"};
+    const float ex[4] = {1103, 1180, 1255, 1328};
+    for (int i = 0; i < 4; i++)
+        L(el[i], ex[i], 755);
+    /* the right: the transport's symbols, MENU, SAVE; the pages' strip */
+    {
+        const float bx[5] = {1428, 1500, 1573, 1646, 1718};
+        Path play;
+        play.addTriangle(bx[0] - 5, 332, bx[0] - 5, 344, bx[0] + 6, 338);
+        g.fillPath(play);
+        g.fillRect(bx[1] - 5.0f, 333.0f, 10.0f, 10.0f);
+        g.fillEllipse(bx[2] - 5.0f, 333.0f, 10.0f, 10.0f);
+        L("MENU", bx[3], 338);
+        L("SAVE", bx[4], 338);
+        cl::drawInvLabel(g, {1393.0f, 447.0f, 287.0f, 22.0f}, "", LH);
+        g.setColour(Colour(0xff141416));
+        const char *pl[4] = {"DIST", "MOD", "DELAY", "REV"};
+        for (int i = 0; i < 4; i++)
+            cl::drawTechno(g, pl[i], {bx[i], 458.0f}, LH);
+        cl::drawInvLabel(g, {1693.0f, 447.0f, 50.0f, 22.0f}, "SEQ", LH);
+        g.setColour(cl::col::legend);
+        const float sx[5] = {1435, 1508, 1580, 1655, 1727};
+        for (int i = 0; i < 5; i++)
+            L(String(i + 1), sx[i], 755);
+    }
+    /* the sliders' slots and the rungs between the pairs */
+    {
+        const float xs[] = {67, 133, 205, 280, 385, 458, 530, 603, 677, 783, 857, 930, 1002, 1103, 1180, 1255, 1328, 1435, 1508, 1580, 1655, 1727};
+        (void)xs;
+        const float pairs[][2] = {{67, 133}, {205, 280}, {385, 458}, {530, 603}, {603, 677}, {783, 857}, {930, 1002},
+                                  {1103, 1180}, {1180, 1255}, {1255, 1328}, {1435, 1508}, {1508, 1580}, {1580, 1655}, {1655, 1727}};
+        for (auto &pr : pairs)
+            cl::drawRungs(g, pr[0] + 11.0f, pr[1] - 11.0f, FT - 2.0f, FB + 2.0f, 9);
+    }
+}
+
 void Panel::paintPrint(juce::Graphics &g)
 {
+    if (classic()) {
+        paintPrintClassic(g);
+        return;
+    }
     using namespace juce;
     /* (x in a section's own place: N(); legends Barlow, white; marks orange) */
     auto N = [](float x) { return nx(x); };
@@ -1406,8 +1800,8 @@ void Panel::paintPrint(juce::Graphics &g)
         g.fillPath(p);
         g.setColour(col::accent);
         drawLegendLeft(g, "ANALOG POLY SYNTHESIZER", {pb.getRight() + 16.0f, ly + 3.0f}, 9.5f, Face::bold, 0.22f);
-        /* the badges, as such a face had them */
-        float bx = 1745.0f;
+        /* the badges, as such a face had them (left of the SKIN key) */
+        float bx = 1745.0f - 70.0f;
         for (auto *t : {"MULTI FX", "ARP / SEQ", "6 / 8 VOICE"}) {
             float w = legendWidth(t, 9.5f, Face::heavy, 0.12f) + 16.0f;
             bx -= w;
@@ -1479,8 +1873,8 @@ void Panel::paint(juce::Graphics &g)
         const auto T = AffineTransform::scale(sc);
         const Rectangle<float> all(0.0f, 0.0f, (float)W, (float)H);
         /* the anodised face, its slots cut in it */
-        background = renderPanelFace((float)W, (float)H, sc, hot);
-        {
+        background = classic() ? cl::renderPanelFace((float)W, (float)H, sc, hot) : renderPanelFace((float)W, (float)H, sc, hot);
+        if (!classic()) {
             Graphics bg(background);
             bg.addTransform(T);
             /* the sections: fields moulded a hair lower, a fine groove round each (its lower lip catching the light) */
@@ -1503,6 +1897,10 @@ void Panel::paint(juce::Graphics &g)
                 bg.setGradientFill(cg);
                 bg.fillRoundedRectangle(t, 2.0f);
             }
+        }
+        {
+            Graphics bg(background);
+            bg.addTransform(T);
             for (float x : SLOTS_OLD)
                 drawSlotReal(bg, nx(x), FT, FB);
         }
@@ -1518,6 +1916,12 @@ void Panel::paint(juce::Graphics &g)
             Graphics bg(background);
             bg.drawImageAt(layer, 0, 0);
             bg.addTransform(T);
+            if (classic()) {                     /* (CLASSIC: its screws, each turned its own way) */
+                int k = 0;
+                for (auto c : {Point<float>(18, 28), Point<float>(888, 28), Point<float>(1765, 28), Point<float>(18, 872), Point<float>(888, 872),
+                               Point<float>(1765, 872)})
+                    cl::drawScrew(bg, c, 6.0f, jitter(0x5C3u, k++) * 1.5f);
+            }
             drawScratches(bg, all.reduced(20.0f), 70, 0x5C7A7u);
         }
         /* finger grease: near what is played most, and a few anywhere */
@@ -1525,9 +1929,8 @@ void Panel::paint(juce::Graphics &g)
             std::vector<Point<float>> fp;
             for (size_t i = 0; i < hot.size(); i += 5)
                 fp.push_back(hot[i] + Point<float>(jitter(0xF1u, (int)i) * 40.0f, 30.0f + jitter(0xF2u, (int)i) * 30.0f));
-            fp.push_back({1635.0f, 600.0f});
-            fp.push_back({695.0f, 240.0f});
-            fp.push_back({190.0f, 560.0f});
+            for (auto q : {Point<float>(1240.0f, 600.0f), Point<float>(300.0f, 240.0f), Point<float>(1550.0f, 560.0f)})
+                fp.push_back({nx(q.x), q.y});
             addFingerprints(background, sc, fp, 0xF1A6u);
         }
         {
@@ -1546,8 +1949,47 @@ void Panel::timerCallback()
 }
 
 /* ============================================================================== the editor === */
-HartermistEditor::HartermistEditor(HartermistProcessor &p) : AudioProcessorEditor(&p), proc(p), panel(p)
+/* the skin chosen last, before the panel builds (the same for every window) */
+static HartermistProcessor &withSkin(HartermistProcessor &p)
 {
+    hmui::classicSkin = winsize::lastSkin("HARTERMIST") == 1;
+    return p;
+}
+
+/* SKIN: the car stereo <-> CLASSIC, in every open HARTERMIST window (they share the look) */
+void HartermistEditor::switchSkin()
+{
+    hmui::classicSkin = !hmui::classicSkin;
+    winsize::rememberSkin("HARTERMIST", hmui::classicSkin ? 1 : 0);
+    auto &dt = juce::Desktop::getInstance();
+    std::function<void(juce::Component &)> walk = [&](juce::Component &c) {
+        if (auto *e = dynamic_cast<HartermistEditor *>(&c)) {
+            e->applySkin();
+            return;
+        }
+        for (auto *k : c.getChildren())
+            walk(*k);
+    };
+    for (int i = 0; i < dt.getNumComponents(); i++)
+        if (auto *c = dt.getComponent(i))
+            walk(*c);
+    if (!isShowing())   /* (not on the desktop yet, or headless: this one at least) */
+        applySkin();
+}
+void HartermistEditor::applySkin()
+{
+    zoom.setPanelSize((float)HartermistPanel::W, (float)HartermistPanel::H);   /* (a zoomed section: back to the panel) */
+    panel.rebuild();
+    zoom.setSections(panel.zoomSections());
+    zoom.resized();
+    help.toFront(false);
+    if (welcomeCard != nullptr)
+        welcomeCard->toFront(false);
+}
+
+HartermistEditor::HartermistEditor(HartermistProcessor &p) : AudioProcessorEditor(&p), proc(p), panel(withSkin(p))
+{
+    panel.onSkin = [this] { switchSkin(); };
     addAndMakeVisible(panel);
     panel.setBounds(0, 0, HartermistPanel::W, HartermistPanel::H);
     zoom.setSections(panel.zoomSections());   /* (the section zoom: a click on a section's name) */
@@ -1612,6 +2054,21 @@ void HartermistEditor::resized()
 /* the section zoom's sections: each frame and its name, as the panel's picture draws them */
 std::vector<szoom::Section> HartermistPanel::zoomSections()
 {
+    if (classic()) {                             /* CLASSIC: the first panel's frames, their names drawn centred */
+        struct S {
+            float x0, y0, x1, y1;
+            const char *t;
+            float tx, ty;
+        };
+        const S secs[] = {{18, 60, 335, 770, "LFO 1", 97, 84},   {18, 60, 335, 770, "LFO 2", 245, 84}, {345, 60, 727, 770, "VCO", 535, 84},
+                          {738, 60, 1045, 770, "VCF", 900, 84},  {1055, 405, 1350, 770, "ENV", 1180, 430}};
+        std::vector<szoom::Section> v;
+        for (auto &s : secs) {
+            float w = cl::technoWidth(s.t, 17.0f);
+            v.push_back({{s.x0, s.y0, s.x1 - s.x0, s.y1 - s.y0}, {s.tx - w * 0.5f - 4.0f, s.ty - 12.0f, w + 8.0f + 16.0f, 24.0f}});
+        }
+        return v;
+    }
     /* the plates (paintPrint) and their titles (left on each, TITLE_H high) */
     struct S {
         float x0, y0, x1, y1;
