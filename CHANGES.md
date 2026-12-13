@@ -7,6 +7,8 @@ raises the version, renames "## Unreleased" to it, builds the downloads into the
 Discord post follow.
 
 ## Unreleased
+- [minor] Measured on a real Artemis (C0PYC4T recordings by Depattern - thank you!): the cutoff knob now sweeps like the hardware's (it was about two octaves too dark in the middle, and closes fully at the bottom), and the envelopes' attack, decay and release follow its curve (they were far too short in the first half of the knob).
+- Your programs and projects sound as before: their cutoff and envelope knobs are moved to the matching spots of the new curves when they load.
 
 ## 1.8.9
 - Fixed: old hover-tip texts could stay on screen over the panel after the tip faded out (Windows, e.g. Studio One) until the window was resized. <!-- no-announce -->

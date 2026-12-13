@@ -116,6 +116,18 @@ float lfo1Hz(float x);
 float lfo2Hz(float x);
 int lfoDivOf(float x);
 
+/* the knobs' laws, as a real Artemis answers its CCs (measured with C0PYC4T): the envelopes' times grow with the
+ * square of the knob, the cutoff ~10 octaves over the travel and shut at the bottom.
+ * attSec: the time to the top; decSec / relSec: the time to -40 dB (a third of it to -20 dB); cutOct: octaves over 20 Hz */
+float attSec(float x);
+float decSec(float x);
+float relSec(float x);
+float cutOct(float x);
+/* a program from before these laws (version 1): its cutoff and envelope knobs moved so that it sounds as it did */
+struct Program;
+void migrateCurvesV1(Program &p);
+int16_t curveV1(int prm, int v);   /* (one knob) */
+
 /* the MOD MATRIX's sources */
 enum ModSrc { MS_LFO1, MS_LFO2, MS_VCAEG, MS_FILTEREG, MS_VEL, MS_MW, MS_AT, MS_KEY, MS_CC74, NMODSRC };
 extern const char *const MODSRC_NAME[NMODSRC];

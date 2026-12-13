@@ -4,6 +4,7 @@
 #include <cmath>
 #include <cstdio>
 #include <cstring>
+#include <initializer_list>
 
 namespace hm
 {
@@ -70,7 +71,7 @@ const ParamDef PARAMS[NPARAM] = {
     PC("gld", "Glide", "GLD", 0, true),
     PC("pw", "Pulse Width", "PW", 0, true),
     PC("fm", "VCO FM", "FM", 0, true),
-    PC("cut", "LPF Cutoff", "CUT", 1000, true),
+    PC("cut", "LPF Cutoff", "CUT", 833, true),
     PC("res", "LPF Resonance", "RES", 0, true),
     CH("lp12", "LPF Poles", "12DB", 2, 0, LP12N),
     CH("track", "LPF Track", "TRK", NTRACK, TR_HALF, TRACKN),
@@ -80,13 +81,13 @@ const ParamDef PARAMS[NPARAM] = {
     PC("ffm", "LPF FFM", "FFM", 0, true),
     CH("ffm_noise", "LPF FFM Source", "NOISE", 2, 0, FFMSRC),
     PC("fe_a", "Filter EG Attack", "A", 0, true),
-    PC("fe_d", "Filter EG Decay", "D", 400, true),
+    PC("fe_d", "Filter EG Decay", "D", 27, true),
     PC("fe_s", "Filter EG Sustain", "S", 0, true),
-    PC("fe_r", "Filter EG Release", "R", 300, true),
+    PC("fe_r", "Filter EG Release", "R", 0, true),
     PC("ae_a", "VCA EG Attack", "A", 0, true),
-    PC("ae_d", "VCA EG Decay", "D", 400, true),
+    PC("ae_d", "VCA EG Decay", "D", 27, true),
     PC("ae_s", "VCA EG Sustain", "S", 1000, true),
-    PC("ae_r", "VCA EG Release", "R", 300, true),
+    PC("ae_r", "VCA EG Release", "R", 0, true),
     CH("env_shared", "Shared EG", "VCA", 2, 0, SHAREDN),
     PC("spread", "Spread", "SPREAD", 0, false),
     CH("play_mode", "Play Mode", "PLAY MODE", NPLAYMODE, PM_POLY, PLAYMODE_NAME),
@@ -255,4 +256,57 @@ void programInit(Program &p)
         p.p[i] = (int16_t)PARAMS[i].def;
     seqClear(p.seq);
 }
+
+/* ------------------------------------------------------------------------------------------- the knobs' laws --- */
+float attSec(float x)   /* ~4 ms .. 33 s: the top quarter slows down more (the real one barely rises in 8 s at the top) */
+{
+    const float t = x > 0.6f ? (x - 0.6f) / 0.4f : 0.0f;
+    return 0.0067f + 17.5f * x * x + 16.0f * t * t;
+}
+float decSec(float x) { return 0.036f + 30.9f * x * x; }     /* to -20 dB: 12 ms .. 10 s */
+float relSec(float x) { return 0.12f + 30.9f * x * x; }      /* to -20 dB: 40 ms .. 10 s */
+float cutOct(float x)
+{
+    const float shut = x < 0.08f ? (0.08f - x) / 0.08f : 0.0f;   /* the last few percent close it */
+    return x * 9.0f + 2.5f - 5.0f * shut;
+}
+
+namespace {
+float oldAtt(float x) { return 0.0005f * std::exp2(x * 14.29f); }
+float oldDec(float x) { return 0.0012f * std::exp2(x * 14.0f); }
+float oldCut(float x) { return x * 10.0f; }
+/* the knob (0..1000) of the new law that gives what the old law gave at v */
+template <class F, class G> int16_t remap(int v, F oldF, G newF)
+{
+    const float want = oldF((float)v / 1000.0f);
+    float lo = 0.0f, hi = 1.0f;
+    if (newF(lo) >= want)
+        return 0;
+    if (newF(hi) <= want)
+        return 1000;
+    for (int i = 0; i < 30; i++) {
+        const float m = 0.5f * (lo + hi);
+        (newF(m) < want ? lo : hi) = m;
+    }
+    return (int16_t)std::lround(500.0f * (lo + hi));
+}
+} // namespace
+
+int16_t curveV1(int prm, int v)
+{
+    switch (prm) {
+    case P_CUT: return remap(v, oldCut, cutOct);
+    case P_FE_A: case P_AE_A: return remap(v, oldAtt, attSec);
+    case P_FE_D: case P_AE_D: return remap(v, oldDec, decSec);
+    case P_FE_R: case P_AE_R: return remap(v, oldDec, relSec);
+    default: return (int16_t)v;
+    }
+}
+
+void migrateCurvesV1(Program &p)
+{
+    for (int i : {P_CUT, P_FE_A, P_AE_A, P_FE_D, P_AE_D, P_FE_R, P_AE_R})
+        p.p[i] = curveV1(i, p.p[i]);
+}
+
 } // namespace hm

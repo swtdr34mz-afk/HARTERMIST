@@ -221,7 +221,7 @@ juce::File HartermistProcessor::programFolder()
 void HartermistProcessor::programToXml(const Program &p, juce::XmlElement &x)
 {
     x.setAttribute("name", juce::String(p.name));
-    x.setAttribute("version", 1);
+    x.setAttribute("version", 2);   /* 2: the knob laws measured on a real Artemis */
     for (int i = 0; i < NPARAM; i++)
         x.setAttribute(PARAMS[i].id, (int)p.p[i]);
     juce::MemoryBlock mb(&p.seq, sizeof p.seq);
@@ -253,6 +253,8 @@ bool HartermistProcessor::programFromXml(const juce::XmlElement &x, Program &p)
             if (id == PARAMS[d].id && s >= 0 && s < NMODSRC)
                 p.mod[s][d] = (int8_t)juce::jlimit(-100, 100, a);
     }
+    if (x.getIntAttribute("version", 1) < 2)
+        migrateCurvesV1(p);   /* (saved before the measured knob laws: it sounds as it did) */
     return true;
 }
 
@@ -544,8 +546,9 @@ void HartermistProcessor::setStateInformation(const void *data, int sizeInBytes)
     if (!xml || !xml->hasTagName(apvts.state.getType()))
         return;
     Program p;
-    bool hasProg = false;
+    bool hasProg = false, oldLaws = true;
     if (auto *pg = xml->getChildByName("HARTERMISTPROGRAM")) {
+        oldLaws = pg->getIntAttribute("version", 1) < 2;
         hasProg = programFromXml(*pg, p);
         xml->removeChildElement(pg, true);
     }
@@ -558,6 +561,8 @@ void HartermistProcessor::setStateInformation(const void *data, int sizeInBytes)
     if (hasProg) {
         for (int i = 0; i < NPARAM; i++)
             p.p[i] = (int16_t)value(i);
+        if (oldLaws)
+            migrateCurvesV1(p);   /* (a project saved before the measured knob laws sounds as it did) */
         applyProgram(p, false);
     }
 }

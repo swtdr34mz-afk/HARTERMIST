@@ -15,8 +15,6 @@ const float DET3[3] = {-1.0f, 0.0f, 1.0f};
 const float DET4[4] = {-1.0f, 1.0f, -0.33f, 0.33f};
 const float DET8[8] = {-1.0f, 1.0f, -0.6f, 0.6f, -0.2f, 0.2f, -0.4f, 0.4f};
 
-inline float attSec(float x) { return 0.0005f * std::exp2(x * 14.29f); }   /* 0.5 ms .. 10 s */
-inline float decSec(float x) { return 0.0012f * std::exp2(x * 14.0f); }    /* 1.2 ms .. 20 s */
 inline float glideSec(float x) { return 0.002f * std::exp2(x * 10.0f); }  /* 2 ms .. 2 s an octave */
 inline float semisOf(int p, float x) { return (float)PARAMS[p].lo + x * (float)(PARAMS[p].hi - PARAMS[p].lo); }
 
@@ -983,7 +981,7 @@ void Engine::voiceChunk(Voice &v, int idx, int os)
      * one, as the Artemis' do) */
     float g1 = 1.0f - m, g2 = m;
     float trk = P[P_TRACK] == TR_FULL ? 1.0f : P[P_TRACK] == TR_HALF ? 0.5f : 0.0f;
-    float cut = eff[P_CUT] * 10.0f + trk * (v.p - 60.0f) / 12.0f + 6.0f * eff[P_L1_VCF] * eff[P_L1_VCF] * l1 +
+    float cut = cutOct(eff[P_CUT]) + trk * (v.p - 60.0f) / 12.0f + 6.0f * eff[P_L1_VCF] * eff[P_L1_VCF] * l1 +
                 0.35f * inst * v.vr[3] + vk.cutoff;
     float ampVel = (float)P[P_AMP_VEL] / 100.0f;
     float amp = (1.0f - ampVel * (1.0f - v.vel)) * VOICE_GAIN / std::sqrt((float)st) * vk.level;
@@ -1016,7 +1014,7 @@ void Engine::voiceChunk(Voice &v, int idx, int os)
     auto rates = [&](int a, int d, int s, int r, float &kA, float &kD, float &kR, float &sus) {
         kA = 1.0f - std::exp(-1.466f / (attSec(eff[a]) * tsc * fos));
         kD = 1.0f - std::exp(-4.6f / (decSec(eff[d]) * tsc * fos));
-        kR = 1.0f - std::exp(-4.6f / (decSec(eff[r]) * tsc * fos));
+        kR = 1.0f - std::exp(-4.6f / (relSec(eff[r]) * tsc * fos));
         sus = eff[s];
     };
     float fA, fD, fR, fS, aA, aD, aR, aS;
