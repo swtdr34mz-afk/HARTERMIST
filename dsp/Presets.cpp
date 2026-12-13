@@ -19,7 +19,7 @@ struct B {
     }
     B &k(int prm, float pct)
     {
-        p.p[prm] = (int16_t)std::lround(pct * 10.0f);
+        p.p[prm] = curveV1(prm, (int)std::lround(pct * 10.0f));   /* (written with the old knob laws: sounds as it did) */
         return *this;
     }
     B &b(int prm, float bip)
@@ -29,7 +29,7 @@ struct B {
     }
     B &v(int prm, int raw)
     {
-        p.p[prm] = (int16_t)raw;
+        p.p[prm] = curveV1(prm, raw);
         return *this;
     }
     B &m(int src, int dst, int amt)

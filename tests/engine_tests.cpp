@@ -305,7 +305,7 @@ static void testMpeAndMatrix()
     /* the matrix: the mod wheel opening the filter */
     Program q;
     programInit(q);
-    q.p[P_CUT] = 200;
+    q.p[P_CUT] = curveV1(P_CUT, 200);   /* (the old knob law's 200) */
     Engine a, b;
     a.prepare(48000.0);
     b.prepare(48000.0);
@@ -356,7 +356,7 @@ static void testCc74()
      * it opens; CC121's 64 again */
     Program p;
     programInit(p);
-    p.p[P_CUT] = 450;
+    p.p[P_CUT] = curveV1(P_CUT, 450);
     p.p[P_INSTAB] = 0;
     auto run = [&](bool route, float cc) {
         Program q = p;
