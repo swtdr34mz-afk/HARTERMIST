@@ -10,6 +10,10 @@
 
 namespace hmui
 {
+/* the skin: false the car stereo (the panel's own look), true CLASSIC (HARTERMIST's first panel, LookClassic.h); set
+ * before a panel builds, and the same for every open window */
+inline bool classicSkin = false;
+
 namespace col
 {
 const juce::Colour panel{0xff141416}, legend{0xffe8e8ea}, dim{0xff8a8a90}, plate{0xff1a1a1d}, red{0xffff7a1a},
@@ -63,5 +67,5 @@ void drawFaderCap(juce::Graphics &, juce::Point<float> c, float d);
 
 /* a domed button: lit 0..1 (red) */
 void drawButton(juce::Graphics &, juce::Point<float> c, float d, float lit, bool down);
-void drawTag(juce::Graphics &, juce::Rectangle<float> r);
+void drawTag(juce::Graphics &, juce::Rectangle<float> r, bool left = false);
 } // namespace hmui

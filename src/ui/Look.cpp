@@ -442,10 +442,10 @@ void drawButton(juce::Graphics &g, juce::Point<float> c, float d, float lit, boo
     g.drawEllipse(b, 0.9f);
 }
 
-void drawTag(juce::Graphics &g, juce::Rectangle<float> r)
+void drawTag(juce::Graphics &g, juce::Rectangle<float> r, bool left)
 {
     auto &img = get().tag;
     if (img.isValid())
-        g.drawImage(img, r, juce::RectanglePlacement::xRight | juce::RectanglePlacement::yMid);
+        g.drawImage(img, r, (left ? juce::RectanglePlacement::xLeft : juce::RectanglePlacement::xRight) | juce::RectanglePlacement::yMid);
 }
 } // namespace hmui

@@ -6,13 +6,14 @@
  * bend, the mod wheel, CC74, sustain; MPE), the host's tempo and position for the clock. The panel's buttons that act
  * on the engine (the transport, REC, the mod matrix) come through a small queue. */
 #pragma once
+#include "SwtdMidiLearn.h"
 #include <juce_audio_utils/juce_audio_utils.h>
 #include <atomic>
 #include "Engine.h"
 #include "Presets.h"
 #include "SwtdRemote.h"
 
-class HartermistProcessor : public juce::AudioProcessor
+class HartermistProcessor : public juce::AudioProcessor, public swtd::MidiLearnHost
 {
 public:
     HartermistProcessor();
@@ -42,6 +43,9 @@ public:
     const juce::String getProgramName(int index) override;
     void changeProgramName(int, const juce::String &) override {}
     void getStateInformation(juce::MemoryBlock &destData) override;
+    /* the plugin's own MIDI learn (a right click on a control: MIDI Learn, then the host's menu) */
+    swtd::MidiLearn midiLearn;
+    swtd::MidiLearn &getMidiLearn() override { return midiLearn; }
     void setStateInformation(const void *data, int sizeInBytes) override;
 
     juce::AudioProcessorValueTreeState apvts;

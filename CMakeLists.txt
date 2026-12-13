@@ -76,6 +76,8 @@ set(HARTERMIST_SOURCES
     src/PluginEditor.cpp
     src/ui/Look.cpp
     src/ui/Render.cpp
+    src/ui/LookClassic.cpp
+    src/ui/RenderClassic.cpp
     dsp/Engine.cpp
     dsp/Fx.cpp
     dsp/Params.cpp

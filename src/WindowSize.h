@@ -27,4 +27,16 @@ inline void remember(const juce::String &plugin, double s)
     f.getParentDirectory().createDirectory();
     f.replaceWithText(juce::String(s, 4));
 }
+/* the look chosen last (0 the car stereo, 1 CLASSIC): for every instance */
+inline int lastSkin(const juce::String &plugin)
+{
+    auto f = file(plugin).getSiblingFile("skin.txt");
+    return f.existsAsFile() ? juce::jlimit(0, 1, f.loadFileAsString().trim().getIntValue()) : 0;
+}
+inline void rememberSkin(const juce::String &plugin, int k)
+{
+    auto f = file(plugin).getSiblingFile("skin.txt");
+    f.getParentDirectory().createDirectory();
+    f.replaceWithText(juce::String(k));
+}
 } // namespace winsize
