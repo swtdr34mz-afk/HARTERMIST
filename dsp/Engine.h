@@ -87,6 +87,8 @@ public:
 
 private:
     struct Voice {
+        float kn[2][2] = {};                     /* CUTOFF, RESONANCE eased in two stages (no stairs) */
+        bool knOk = false;
         float kDg = -1.0f;                       /* DRIVE's gain, glided (12 ms): a new setting is no click (-1: not yet) */
         bool on = false, gate = false, sus = false;
         int key = -1, note = -1, ch = 0, slot = -1;
