@@ -7,6 +7,8 @@ raises the version, renames "## Unreleased" to it, builds the downloads into the
 Discord post follow.
 
 ## Unreleased
+
+## 1.9.1
 - New: SKIN key at the top right - switch to CLASSIC, HARTERMIST's first panel (the brushed black face, the white-blue screen), as an extra look; the car stereo stays the default, the choice is kept for every window
 - New: own MIDI Learn - right-click a knob, slider or button: MIDI Learn / Forget MIDI, then the DAW's own items in the same menu; works in every DAW and the assignments are saved with the project
 - Fixed: with the cutoff all the way down, the start of each note no longer comes through as a soft click - shut is shut
