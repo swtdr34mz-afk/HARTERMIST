@@ -153,10 +153,11 @@ void HartermistProcessor::applyProgram(const Program &p, bool toHost)
         pending = p;
         live = p;
     }
-    pendingSet.store(true);
     if (toHost)
         for (int i = 0; i < NPARAM; i++)
             params[i]->setValueNotifyingHost(params[i]->convertTo0to1((float)p.p[i]));
+    /* (the parameters first, the flag last: no block takes the new program with the old values) */
+    pendingSet.store(true);
 }
 
 void HartermistProcessor::setCurrentProgram(int index)
@@ -342,6 +343,7 @@ void HartermistProcessor::prepareToPlay(double sampleRate, int)
     pendingSet.store(true);
     lastGain = -1.0f;
     held = 0;
+    std::fill(std::begin(mpeHeld), std::end(mpeHeld), 0);   /* (a lost note-off must not switch MPE on later) */
 }
 
 void HartermistProcessor::handleMidi(const juce::MidiMessage &m)
@@ -391,6 +393,7 @@ void HartermistProcessor::handleMidi(const juce::MidiMessage &m)
         case 120: engine.panic(); break;
         case 123:
             engine.allOff();
+            std::fill(std::begin(mpeHeld), std::end(mpeHeld), 0);   /* (a lost note-off must not switch MPE on later) */
             held = 0;
             break;
         case 121:
@@ -404,6 +407,7 @@ void HartermistProcessor::handleMidi(const juce::MidiMessage &m)
         }
     } else if (m.isAllNotesOff() || m.isAllSoundOff()) {
         engine.allOff();
+        std::fill(std::begin(mpeHeld), std::end(mpeHeld), 0);   /* (a lost note-off must not switch MPE on later) */
         held = 0;
     }
 }
@@ -417,13 +421,21 @@ void HartermistProcessor::processBlock(juce::AudioBuffer<float> &buffer, juce::M
 
     if (pendingSet.exchange(false)) {
         Program p;
+        bool got = false;
         {
-            juce::SpinLock::ScopedLockType lock(progLock);
-            p = pending;
+            juce::SpinLock::ScopedTryLockType lock(progLock);   /* (never wait for the message thread here) */
+            if (lock.isLocked()) {
+                p = pending;
+                got = true;
+            }
         }
-        engine.setProgram(p);
-        for (int i = 0; i < NPARAM; i++)
-            sent[i] = p.p[i];
+        if (!got)
+            pendingSet.store(true);                              /* busy: the next block */
+        else {
+            engine.setProgram(p);
+            for (int i = 0; i < NPARAM; i++)
+                sent[i] = p.p[i];
+        }
     }
     for (int i = 0; i < NPARAM; i++) {
         int v = value(i);
@@ -459,6 +471,7 @@ void HartermistProcessor::processBlock(juce::AudioBuffer<float> &buffer, juce::M
             case C_SCROLL: engine.seqScroll(c.v); break;
             case C_PANIC:
                 engine.panic();
+                std::fill(std::begin(mpeHeld), std::end(mpeHeld), 0);   /* (a lost note-off must not switch MPE on later) */
                 held = 0;
                 break;
             case C_MOD: engine.setMod(c.v / 100000, (c.v / 1000) % 100, c.v % 1000 - 100); break;
@@ -485,7 +498,6 @@ void HartermistProcessor::processBlock(juce::AudioBuffer<float> &buffer, juce::M
         }
     engine.host(hostPlaying, ppq, bpm, sync);
 
-    keyboardState.processNextMidiBuffer(midi, 0, n, true);
 
     int done = 0;
     for (const auto meta : midi) {
@@ -534,6 +546,7 @@ void HartermistProcessor::getStateInformation(juce::MemoryBlock &destData)
 {
     auto state = apvts.copyState();
     state.setProperty("program", program, nullptr);
+    state.setProperty("programName", getProgramName(program), nullptr);   /* (found by name if the list changed) */
     state.setProperty("uiScale", (double)uiScale.load(), nullptr);
     state.setProperty("uiScaleSet", uiScaleSet.load(), nullptr);
     state.setProperty("sliderPage", sliderPage.load(), nullptr);
@@ -559,6 +572,17 @@ void HartermistProcessor::setStateInformation(const void *data, int sizeInBytes)
     auto state = juce::ValueTree::fromXml(*xml);
     midiLearn.load(state, *this);
     program = juce::jlimit(0, juce::jmax(0, programCount() - 1), (int)state.getProperty("program", 0));
+    if (state.hasProperty("programName")) {   /* (a preset added or removed keeps the right one) */
+        const auto want = state.getProperty("programName").toString();
+        if (getProgramName(program) != want)
+            for (int i = 0; i < programCount(); i++)
+                if (getProgramName(i) == want) {
+                    program = i;
+                    break;
+                }
+    }
+    state.removeProperty("programName", nullptr);
+    program = juce::jlimit(0, juce::jmax(0, programCount() - 1), program);   /* (never past the list: COMPARE reads it) */
     uiScale = (float)(double)state.getProperty("uiScale", 0.8);
     uiScaleSet = (bool)state.getProperty("uiScaleSet", false);
     sliderPage = juce::jlimit(0, 5, (int)state.getProperty("sliderPage", 0));
