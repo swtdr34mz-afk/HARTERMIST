@@ -29,6 +29,7 @@
 #include "swtd_vcm.h"
 #include "Dsp.h"
 #include "Fx.h"
+#include "AnalogOut.h"
 #include "Params.h"
 
 namespace hm
@@ -146,6 +147,7 @@ private:
     float outL[CH] = {}, outR[CH] = {};
     int gpos = CH;
     float dcL = 0, dcR = 0, dcxL = 0, dcxR = 0, dcK = 0.999f;
+    swtdout::AnalogOut aout;                 /* the output stage (warmth, high guard, limiter) */
     float hp[2][2] = {};
     /* the monophonic modulation sources (the global destinations) */
     float gL1ph = 0, gL2ph = 0, gL1 = 0, gL2 = 0, gL1sh = 0, gL2sh = 0;

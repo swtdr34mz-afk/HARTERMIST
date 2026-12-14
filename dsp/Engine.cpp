@@ -79,6 +79,7 @@ void Engine::prepare(double sampleRate)
     for (auto &x : sounding)
         x = 0;
     dcK = 1.0f - 2.0f * PI * 6.0f / sr;
+    aout.prepare(sr);
     dcL = dcR = dcxL = dcxR = 0.0f;
     std::memset(hp, 0, sizeof hp);
     for (float &c : ctl)
@@ -564,6 +565,7 @@ void Engine::allOff()
 }
 void Engine::panic()
 {
+    aout.reset();
     allOff();
     for (auto &v : V) {
         v.fst = v.ast = ES_IDLE;
@@ -851,9 +853,9 @@ void Engine::voiceChunk(Voice &v, int idx, int os)
     /* INSTABILITY's slow wander (a little always: it is analog) */
     if (--v.drn <= 0) {
         v.dt = rndF(v.seed) * (0.015f + 0.12f * inst);
-        v.drn = (int)((0.3f + 0.6f * rnd01(v.seed)) / dt);
+        v.drn = (int)((1.5f + 2.5f * rnd01(v.seed)) / dt);   /* (as OBERBUERGERMEISTER: slow, never a jitter) */
     }
-    v.dr += (v.dt - v.dr) * (1.0f - std::exp(-dt / 0.4f));
+    v.dr += (v.dt - v.dr) * (1.0f - std::exp(-dt / 1.2f));
 
     /* glide */
     if (v.gr > 0.0f) {
@@ -1344,16 +1346,14 @@ void Engine::chunk()
         }
         fx.process(bl, br, CH);
     }
-    /* PRESET LEVEL, then the output stage: clean to full scale, then rounding off */
+    /* PRESET LEVEL, then the output stage (AnalogOut.h, as OBERBUERGERMEISTER's): a little low weight, highs guarded, a
+       limiter that rides the gain - never distorted, never past -3 dBFS (before: up to +3.5 dB over full scale) */
     const float lev = std::pow(10.0f, (float)P[P_LEVEL] / 200.0f);
     for (int i = 0; i < CH; i++) {
-        auto stage = [](float x) {
-            float a = std::fabs(x);
-            return a <= 1.0f ? x : (x > 0.0f ? 1.0f : -1.0f) * (1.0f + 0.5f * softT((a - 1.0f) * 2.0f));
-        };
-        outL[i] = stage(bl[i] * lev);
-        outR[i] = stage(br[i] * lev);
+        outL[i] = bl[i] * lev;
+        outR[i] = br[i] * lev;
     }
+    aout.process(outL, outR, CH);
 }
 
 void Engine::render(float *L, float *R, int n)
