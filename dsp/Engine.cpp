@@ -968,9 +968,9 @@ void Engine::voiceChunk(Voice &v, int idx, int os)
     const float wonk = 0.5f * inst * std::sqrt(inst);
     const float trk1 = 0.0012f * v.vr[6] * (0.4f + inst), trk2 = 0.0012f * v.vr[7] * (0.4f + inst);
     const swtd_vcm_card_t &vk = vcm[idx];
-    float s1 = vk.cents * 0.01f + v.p + semisOf(P_VCO1_TUNE, eff[P_VCO1_TUNE]) + bendS + uni + v.dr + wonk * v.vr[0] + trk1 * (v.p - 60.0f) +
+    float s1 = swtd_vcm_cents(&vk, v.p) * 0.01f + v.p + semisOf(P_VCO1_TUNE, eff[P_VCO1_TUNE]) + bendS + uni + v.dr + wonk * v.vr[0] + trk1 * (v.p - 60.0f) +
                (tgt != LT_VCO2 ? l1semi : 0.0f);
-    float s2 = vk.cents * 0.01f + v.p + semisOf(P_VCO2, eff[P_VCO2]) + dtn * dtn * 1.0f + bendS + uni + v.dr * 0.8f + wonk * v.vr[1] + trk2 * (v.p - 60.0f) +
+    float s2 = swtd_vcm_cents(&vk, v.p) * 0.01f + v.p + semisOf(P_VCO2, eff[P_VCO2]) + dtn * dtn * 1.0f + bendS + uni + v.dr * 0.8f + wonk * v.vr[1] + trk2 * (v.p - 60.0f) +
                (tgt != LT_VCO1 ? l1semi : 0.0f);
     float morph = clampf(eff[P_WAVE] + l2 * eff[P_L2_WAVE] * 0.75f, 0.0f, 1.0f);
     float pwb = eff[P_PW] + 0.03f * inst * v.vr[2];
