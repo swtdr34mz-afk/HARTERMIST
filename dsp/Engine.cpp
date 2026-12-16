@@ -1044,7 +1044,7 @@ void Engine::voiceChunk(Voice &v, int idx, int os)
     const float dgWant = drv == DR_LOW ? 2.0f : drv == DR_MID ? 3.5f : drv == DR_HIGH ? 6.0f : 1.0f;
     v.kDg = v.kDg < 0.0f ? dgWant : v.kDg + (dgWant - v.kDg) * (1.0f - std::exp(-(float)CH / (0.012f * sr)));
     const float dg = v.kDg;
-    const float dcomp = 1.0f / (1.0f + 0.18f * (dg - 1.0f));
+    const float dcomp = 1.0f / (1.0f + 0.06f * (dg - 1.0f));   /* (the drive stage has its own ceiling now: less to take back) */
     const bool noOsc = drv == DR_NOOSC;
     const float wmax = 0.42f * fos, wk = 2.0f * PI / fos;
     const bool fmEnv = P[P_FM_ENV] != 0, sync2 = P[P_SYNC] != 0, ffmNoise = P[P_FFM_NOISE] != 0;
@@ -1166,7 +1166,11 @@ void Engine::voiceChunk(Voice &v, int idx, int os)
         float oct = cur[2] + cur[13] * fe + cur[11] * (ffmNoise ? nz : y2);
         float hz = minf(20.0f * fexp2(clampf(oct, -4.0f, 10.3f)), wmax);   /* (shut: down to about 1 Hz, so nothing - not the start of a note - gets through) */
         float res = cur[12], y;
-        x *= dg;
+        /* DRIVE: its own stage before the filter (a soft clip with a fixed ceiling), so the harmonics it makes go
+         * through the filter while the resonance keeps its headroom in the loop: driven, the resonance still sings
+         * (it used to be swamped: the input +16 dB over the feedback) */
+        if (dg > 1.001f)
+            x = softT(x * dg * (1.0f / 0.9f)) * 0.9f;
         if (!lp12) {
             /* 24 dB: four OTA stages, each saturating, the resonance from the last (averaged over two samples) */
             float g = 1.0f - fexp2(-wk * hz * 1.4427f * 1.06f);
