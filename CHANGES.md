@@ -10,6 +10,8 @@ raises the version, renames "## Unreleased" to it, builds the downloads into the
 Discord post follow.
 
 ## Unreleased
+
+## 1.9.5
 - Fix: DRIVE no longer swallows the resonance. On HIGH it used to push the signal about 16 dB over the filter's feedback, so turning RESONANCE up did next to nothing; the drive now has its own stage in front of the filter and the resonance sings through it (with DRIVE on HIGH as strong as without), while more of the input is given back to the filter so the sound keeps its body. Level as before.
 
 ## 1.9.4
