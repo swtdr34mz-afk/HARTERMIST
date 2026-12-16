@@ -1044,8 +1044,8 @@ void Engine::voiceChunk(Voice &v, int idx, int os)
     const float dgWant = drv == DR_LOW ? 2.0f : drv == DR_MID ? 3.5f : drv == DR_HIGH ? 6.0f : 1.0f;
     v.kDg = v.kDg < 0.0f ? dgWant : v.kDg + (dgWant - v.kDg) * (1.0f - std::exp(-(float)CH / (0.012f * sr)));
     const float dg = v.kDg;
-    const float dcomp = 1.0f / (1.0f + 0.06f * (dg - 1.0f));   /* (the drive stage has its own ceiling now: less to take back) */
     const bool noOsc = drv == DR_NOOSC;
+    const float dAmt = (dg - 1.0f) * 0.2f;   /* (driven, more of the input given back: the body stays, the resonance sings on top) */
     const float wmax = 0.42f * fos, wk = 2.0f * PI / fos;
     const bool fmEnv = P[P_FM_ENV] != 0, sync2 = P[P_SYNC] != 0, ffmNoise = P[P_FFM_NOISE] != 0;
     const float steal = 1.0f / (0.003f * fos);
@@ -1180,7 +1180,7 @@ void Engine::voiceChunk(Voice &v, int idx, int os)
             float fb = 0.5f * (v.f[3] + v.ffb);
             v.ffb = v.f[3];
             float xin = 0.6f * x;
-            float fbv = softT(1.15f * (fb - 0.22f * xin)) * (1.0f / 1.15f);
+            float fbv = softT(1.15f * (fb - (0.22f + 0.6f * dAmt) * xin)) * (1.0f / 1.15f);
             float u = sat(xin - 4.0f * k * fbv + bias) - bias0;
             v.f[0] += g * gm[0] * ota(u - v.f[0]);
             v.f[1] += g * gm[1] * ota(v.f[0] - v.f[1]);
@@ -1198,7 +1198,6 @@ void Engine::voiceChunk(Voice &v, int idx, int os)
             v.f[1] = 2.0f * v2 - v.f[1];
             y = v2 * 1.1f / (1.0f + 0.4f * res);       /* (quieter than the 24 dB, as the Artemis' is) */
         }
-        y *= dcomp;
         /* the OTA VCA: its own gentle curve at the top */
         float out = softT(y * ae * 1.4f) * (1.0f / 1.4f) * cur[14];
         bufL[s] += out * gl;

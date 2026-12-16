@@ -10,7 +10,7 @@ raises the version, renames "## Unreleased" to it, builds the downloads into the
 Discord post follow.
 
 ## Unreleased
-- Fix: DRIVE no longer swallows the resonance. On HIGH it used to push the signal about 16 dB over the filter's feedback, so turning RESONANCE up did next to nothing; the drive now has its own stage in front of the filter and the resonance sings through it (measured: +11 to +14 dB of resonance with DRIVE on HIGH, was +1 to +2). The drive gets about as much louder as before.
+- Fix: DRIVE no longer swallows the resonance. On HIGH it used to push the signal about 16 dB over the filter's feedback, so turning RESONANCE up did next to nothing; the drive now has its own stage in front of the filter and the resonance sings through it (with DRIVE on HIGH as strong as without), while more of the input is given back to the filter so the sound keeps its body. Level as before.
 
 ## 1.9.4
 - Fix: a fast swipe on the phone remote could crash the DAW; a wrong key from one device no longer locks out your phone. <!-- no-announce -->
