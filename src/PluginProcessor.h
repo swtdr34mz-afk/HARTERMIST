@@ -6,6 +6,7 @@
  * bend, the mod wheel, CC74, sustain; MPE), the host's tempo and position for the clock. The panel's buttons that act
  * on the engine (the transport, REC, the mod matrix) come through a small queue. */
 #pragma once
+#include <memory>
 #include "SwtdMidiLearn.h"
 #include <juce_audio_utils/juce_audio_utils.h>
 #include <atomic>
@@ -15,6 +16,9 @@
 
 class HartermistProcessor : public juce::AudioProcessor, public swtd::MidiLearnHost
 {
+public:
+    std::shared_ptr<void> uiKeep;   /* (the editor's drawn parts, see createEditor) */
+private:
 public:
     HartermistProcessor();
     ~HartermistProcessor() override = default;
