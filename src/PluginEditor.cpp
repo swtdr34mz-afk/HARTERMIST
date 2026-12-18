@@ -1,6 +1,7 @@
 /* SPDX-License-Identifier: MPL-2.0
  * Copyright (C) 2026 swtdr34mz (HARTERMIST) */
 #include "PluginEditor.h"
+#include "SwtdGesture.h"
 #include "SwtdPresets.h"
 #include "PanelDialog.h"
 #include "PatchFolderIO.h"
@@ -72,7 +73,7 @@ struct Mover {
         }
         if (auto *q = paramOf(panel.proc, p)) {
             startV = q->getValue();
-            q->beginChangeGesture();
+            swtd::gestureBegin(q);
             panel.touch(p);
         }
     }
@@ -96,7 +97,7 @@ struct Mover {
         if (modding)
             return;
         if (auto *q = paramOf(panel.proc, which()))
-            q->endChangeGesture();
+            swtd::gestureEnd(q);
     }
     void reset()
     {
@@ -107,9 +108,9 @@ struct Mover {
             return;
         }
         if (auto *q = paramOf(panel.proc, p)) {
-            q->beginChangeGesture();
+            swtd::gestureBegin(q);
             q->setValueNotifyingHost(q->getDefaultValue());
-            q->endChangeGesture();
+            swtd::gestureEnd(q);
             panel.touch(p);
         }
     }
@@ -125,13 +126,13 @@ struct Mover {
         auto *q = paramOf(panel.proc, p);
         if (q == nullptr)
             return;
-        q->beginChangeGesture();
+        swtd::gestureBegin(q);
         if (auto *ip = dynamic_cast<juce::AudioParameterInt *>(q)) {
             int range = ip->getRange().getLength(), st = range > 200 ? range / 100 : 1;
             q->setValueNotifyingHost(q->convertTo0to1((float)juce::jlimit(ip->getRange().getStart(), ip->getRange().getEnd(), ip->get() + d * st)));
         } else
             q->setValueNotifyingHost(juce::jlimit(0.0f, 1.0f, q->getValue() + 0.01f * (float)d));
-        q->endChangeGesture();
+        swtd::gestureEnd(q);
         panel.touch(p);
     }
     float pos() const
@@ -232,7 +233,7 @@ public:
     }
     void mouseWheelMove(const juce::MouseEvent &, const juce::MouseWheelDetails &w) override
     {
-        int d = w.deltaY > 0 ? 1 : w.deltaY < 0 ? -1 : 0;
+        int d = swtd::wheelSteps(this, w);
         if (d == 0)
             return;
         if (kind == 2)
@@ -372,7 +373,7 @@ public:
     }
     void mouseWheelMove(const juce::MouseEvent &, const juce::MouseWheelDetails &w) override
     {
-        int d = w.deltaY > 0 ? 1 : w.deltaY < 0 ? -1 : 0;
+        int d = swtd::wheelSteps(this, w);
         if (d)
             mv.step(d);
     }
@@ -533,7 +534,7 @@ public:
     }
     void mouseWheelMove(const juce::MouseEvent &, const juce::MouseWheelDetails &w) override
     {
-        int d = w.deltaY > 0 ? 1 : w.deltaY < 0 ? -1 : 0;
+        int d = swtd::wheelSteps(this, w);
         if (d)
             panel.encoderTurn(d);
     }
@@ -1131,9 +1132,9 @@ void Panel::menu(juce::Rectangle<int> screen)
         auto &pr = self->proc;
         auto setG = [&](const char *id, float x) {
             auto *q = pr.apvts.getParameter(id);
-            q->beginChangeGesture();
+            swtd::gestureBegin(q);
             q->setValueNotifyingHost(x);
-            q->endChangeGesture();
+            swtd::gestureEnd(q);
         };
         auto pick = [&](int base, int p) {
             if (r >= base && r < base + 1000) {
