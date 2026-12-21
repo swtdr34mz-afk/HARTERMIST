@@ -225,9 +225,21 @@ int lfoDivOf(float x)
     return i < 0 ? 0 : i >= NLFODIV ? NLFODIV - 1 : i;
 }
 
-void paramText(int p, int v, char *out, int n)
+void paramText(int p, int v, char *out, int n, bool synced)
 {
     const ParamDef &d = PARAMS[p];
+    if (p == P_WAVE) {   /* the morph: SAW at 0, SQUARE in the middle, TRI at the top (Dsp.h) */
+        static const char *const W[3] = {"SAW", "SQUARE", "TRI"};
+        int a = v < 500 ? 0 : 1, pct = (int)std::lround((float)(v - a * 500) / 5.0f);
+        if (pct <= 0) std::snprintf(out, (size_t)n, "%s", W[a]);
+        else if (pct >= 100) std::snprintf(out, (size_t)n, "%s", W[a + 1]);
+        else std::snprintf(out, (size_t)n, "%s > %s %d%%", W[a], W[a + 1], pct);
+        return;
+    }
+    if (synced && (p == P_L1_RATE || p == P_L2_RATE)) {   /* LFO SYNC on BPM: the knob picks a division, as the engine does */
+        std::snprintf(out, (size_t)n, "%s", LFODIV_NAME[lfoDivOf((float)v / 1000.0f)]);
+        return;
+    }
     switch (d.kind) {
     case K_PCT: std::snprintf(out, (size_t)n, "%.1f", (float)v / 10.0f); break;
     case K_BIP: std::snprintf(out, (size_t)n, "%+.1f", (float)(v - 500) / 5.0f); break;

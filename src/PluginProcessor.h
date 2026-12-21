@@ -54,6 +54,7 @@ public:
 
     juce::AudioProcessorValueTreeState apvts;
     juce::RangedAudioParameter *param(int p) const { return params[p]; }
+    bool lfoBpmSync() const { int s = value(hm::P_LFO_SYNC); return s == hm::LS_BPM || s == hm::LS_BPMKEY; }
     int value(int p) const;
     void setValue(int p, int v);
 

@@ -837,7 +837,7 @@ juce::StringArray Oled::compose() const
             for (int i = 0; i < 5; i++) {
                 char t2[24];
                 int p = panel.sliderParam(i);
-                paramText(p, proc.value(p), t2, sizeof t2);
+                paramText(p, proc.value(p), t2, sizeof t2, proc.lfoBpmSync());
                 s.add(String(t2).toUpperCase());
             }
         }
@@ -865,7 +865,7 @@ juce::StringArray Oled::compose() const
             v = proc.apvts.getParameter("volume")->getCurrentValueAsText();
         } else {
             char t[40];
-            paramText(p, proc.value(p), t, sizeof t);
+            paramText(p, proc.value(p), t, sizeof t, proc.lfoBpmSync());
             name = PARAMS[p].name;
             v = t;
         }
