@@ -7,6 +7,8 @@ raises the version, renames "## Unreleased" to it, builds the downloads into the
 Discord post follow.
 
 ## Unreleased
+
+## 2.3
 - The WAVE knob shows the wave by name (SAW, SQUARE, TRI, and the mix in between, e.g. SAW > SQUARE 40%); with LFO SYNC on BPM, the LFO rates show their note value (1/4, 1/8 ...). <!-- no-announce -->
 
 ## 2.2
