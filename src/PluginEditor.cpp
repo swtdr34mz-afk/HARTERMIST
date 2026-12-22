@@ -2007,7 +2007,7 @@ HartermistEditor::HartermistEditor(HartermistProcessor &p) : AudioProcessorEdito
     setResizable(true, true);
     setResizeLimits((int)(W * 0.35), (int)(H * 0.35), (int)(W * juce::jmax(0.5, fit)), (int)(H * juce::jmax(0.5, fit)));
     getConstrainer()->setFixedAspectRatio(W / H);
-    double s = keptSet ? keptScale : winsize::last("HARTERMIST", juce::jmin(fit, 0.9));
+    double s = keptSet ? keptScale : winsize::last("HARTERMIST", juce::jmin(0.9, 0.7 * area.getWidth() / W, 0.7 * area.getHeight() / H));
     s = juce::jlimit(0.35, fit, s);
     sized = true;
     setSize((int)std::lround(W * s), (int)std::lround(H * s));
