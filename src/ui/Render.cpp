@@ -2,6 +2,7 @@
  * Copyright (C) 2026 swtdr34mz (HARTERMIST) */
 #include "Render.h"
 #include <cmath>
+#include "../../common/SwtdPicture.h"
 
 namespace hmui
 {
@@ -142,7 +143,7 @@ juce::Image renderKnob(float d, int kind, uint32_t seed, float sc)
 {
     const float m = shadowMargin(d), full = d + 2.0f * m;
     const int S = juce::jmax(4, (int)std::ceil(full * sc));
-    juce::Image img(juce::Image::ARGB, S, S, true);
+    juce::Image img = swtd::picture(juce::Image::ARGB, S, S, true);
     juce::Image::BitmapData bd(img, juce::Image::BitmapData::writeOnly);
     const float c = (float)S * 0.5f, R = d * 0.5f * sc;
     Rng rnd(seed);
@@ -284,7 +285,7 @@ juce::Image renderFaderCap(float d, uint32_t seed, float sc)
 {
     const float m = shadowMargin(d) * 1.3f, full = d + 2.0f * m;
     const int S = juce::jmax(4, (int)std::ceil(full * sc));
-    juce::Image img(juce::Image::ARGB, S, S, true);
+    juce::Image img = swtd::picture(juce::Image::ARGB, S, S, true);
     juce::Image::BitmapData bd(img, juce::Image::BitmapData::writeOnly);
     const float c = (float)S * 0.5f, R = d * 0.5f * sc;
     Rng rnd(seed);
@@ -357,7 +358,7 @@ juce::Image renderButton(float d, uint32_t seed, float sc, bool lit)
 {
     const float m = shadowMargin(d) + (lit ? d * 0.6f : 0.0f), full = d + 2.0f * m;
     const int S = juce::jmax(4, (int)std::ceil(full * sc));
-    juce::Image img(juce::Image::ARGB, S, S, true);
+    juce::Image img = swtd::picture(juce::Image::ARGB, S, S, true);
     juce::Image::BitmapData bd(img, juce::Image::BitmapData::writeOnly);
     const float c = (float)S * 0.5f, R = d * 0.5f * sc;
     Rng rnd(seed);
@@ -415,7 +416,7 @@ juce::Image renderKey(float w, float h, uint32_t seed, float sc, bool lit)
 {
     const float m = 10.0f + (lit ? 8.0f : 0.0f);
     const int SW = juce::jmax(4, (int)std::ceil((w + 2 * m) * sc)), SH = juce::jmax(4, (int)std::ceil((h + 2 * m) * sc));
-    juce::Image img(juce::Image::ARGB, SW, SH, true);
+    juce::Image img = swtd::picture(juce::Image::ARGB, SW, SH, true);
     juce::Image::BitmapData bd(img, juce::Image::BitmapData::writeOnly);
     Rng rnd(seed);
     const float cx = (float)SW * 0.5f, cy = (float)SH * 0.5f, hw = w * 0.5f * sc, hh = h * 0.5f * sc, cr = 6.0f * sc;
@@ -490,7 +491,7 @@ juce::Image renderKey(float w, float h, uint32_t seed, float sc, bool lit)
 juce::Image renderPanelFace(float w, float h, float sc, const std::vector<juce::Point<float>> &hot)
 {
     const int W = juce::jmax(4, (int)std::ceil(w * sc)), Hh = juce::jmax(4, (int)std::ceil(h * sc));
-    juce::Image img(juce::Image::RGB, W, Hh, false);
+    juce::Image img = swtd::picture(juce::Image::RGB, W, Hh, false);
     juce::Image::BitmapData bd(img, juce::Image::BitmapData::writeOnly);
     /* the wear, from where hands go */
     const WearGrid wg(w, h, hot, 70.0f, 55.0f, true);
@@ -645,7 +646,7 @@ void drawDust(juce::Graphics &g, juce::Rectangle<float> area, int n, uint32_t se
 juce::Image renderSmudge(float w, float h, float sc, uint32_t seed)
 {
     const int W = juce::jmax(2, (int)std::ceil(w * sc)), Hh = juce::jmax(2, (int)std::ceil(h * sc));
-    juce::Image img(juce::Image::ARGB, W, Hh, true);
+    juce::Image img = swtd::picture(juce::Image::ARGB, W, Hh, true);
     juce::Image::BitmapData bd(img, juce::Image::BitmapData::writeOnly);
     Rng rnd(seed);
     const float cx = rnd.range(0.25f, 0.75f) * w, cy = rnd.range(0.35f, 0.75f) * h, a = rnd.range(-0.6f, 0.6f);
