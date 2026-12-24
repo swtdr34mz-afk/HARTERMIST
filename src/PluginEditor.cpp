@@ -8,6 +8,7 @@
 #include "WindowSize.h"
 #include "ui/Render.h"
 #include "ui/LookClassic.h"
+#include "../common/SwtdPicture.h"
 
 using namespace hmui;
 using namespace hm;
@@ -1906,7 +1907,7 @@ void Panel::paint(juce::Graphics &g)
                 drawSlotReal(bg, nx(x), FT, FB);
         }
         /* the print, worn where hands go */
-        Image layer(Image::ARGB, background.getWidth(), background.getHeight(), true);
+        Image layer = swtd::picture(Image::ARGB, background.getWidth(), background.getHeight(), true);
         {
             Graphics lg(layer);
             lg.addTransform(T);

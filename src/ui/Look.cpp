@@ -2,6 +2,7 @@
  * Copyright (C) 2026 swtdr34mz (HARTERMIST) */
 #include "Look.h"
 #include "BinaryData.h"
+#include "../../common/SwtdPicture.h"
 
 namespace hmui
 {
@@ -21,7 +22,7 @@ static Store &get()
         store->t[1] = juce::Typeface::createSystemTypefaceFor(BinaryData::BarlowBold_ttf, BinaryData::BarlowBold_ttfSize);
         store->t[2] = juce::Typeface::createSystemTypefaceFor(BinaryData::BarlowExtraBoldItalic_ttf, BinaryData::BarlowExtraBoldItalic_ttfSize);
         store->t[3] = juce::Typeface::createSystemTypefaceFor(BinaryData::AnonymousProBold_ttf, BinaryData::AnonymousProBold_ttfSize);
-        store->tag = juce::ImageFileFormat::loadFrom(BinaryData::swtdr34mztag_png, BinaryData::swtdr34mztag_pngSize);
+        store->tag = swtd::soft(juce::ImageFileFormat::loadFrom(BinaryData::swtdr34mztag_png, BinaryData::swtdr34mztag_pngSize));
     }
     return *store;
 }
