@@ -7,6 +7,7 @@
  * on the engine (the transport, REC, the mod matrix) come through a small queue. */
 #pragma once
 #include <memory>
+#include "../common/SwtdGlide.h"
 #include "SwtdMidiLearn.h"
 #include <juce_audio_utils/juce_audio_utils.h>
 #include <atomic>
@@ -110,6 +111,7 @@ private:
     hm::Engine engine;
     juce::RangedAudioParameter *params[hm::NPARAM] = {};
     int16_t sent[hm::NPARAM] = {};
+    swtd::Glide glide;                       /* knobs on their way: no steps, no clicks */
     int program = 0;
     float lastGain = -1.0f;
     bool sentMpe = false;

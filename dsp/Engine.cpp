@@ -36,7 +36,7 @@ inline float lfoWave(int w, float ph, float sh)
 /* ------------------------------------------------------------------- setup --- */
 Engine::Engine()
 {
-    programInit(prog);
+    { Program p; programInit(p); prog = p; };
     uint32_t s = 0xC0FFEE11u;
     for (int c = 0; c < 17; c++)
         chCc74[c] = 0.5f;
@@ -105,12 +105,12 @@ void Engine::setProgram(const Program &p)
     rebuildRoutes();
 }
 
-void Engine::setParam(int p, int v)
+void Engine::setParam(int p, float v)
 {
     if (p < 0 || p >= NPARAM)
         return;
-    int old = prog.p[p];
-    prog.p[p] = (int16_t)std::min(std::max(v, PARAMS[p].lo), PARAMS[p].hi);
+    const float old = prog.p[p];
+    prog.set(p, std::min(std::max(v, (float)PARAMS[p].lo), (float)PARAMS[p].hi));
     if (old == prog.p[p])
         return;
     if (p == P_PLAY_MODE)
@@ -242,7 +242,7 @@ void Engine::cc74(int ch, float v)
 int Engine::stackSize() const
 {
     /* TRI: pairs; DUO: two halves; UNISON: all of them (with 6 voices as the Artemis: 3 x 2, 2 x 3, 6) */
-    switch (prog.p[P_PLAY_MODE]) {
+    switch ((int)prog.p[P_PLAY_MODE]) {
     case PM_TRI: return 2;
     case PM_DUO: return nVoices / 2;
     case PM_UNISON: return nVoices;
@@ -252,7 +252,7 @@ int Engine::stackSize() const
 
 void Engine::key(int ch, int note, float vel, bool down)
 {
-    const int16_t *P = prog.p;
+    const float *P = prog.p;
     int at = -1;
     for (int i = 0; i < nKeys; i++)
         if (keys[i] == note && keyCh[i] == ch)
@@ -417,7 +417,7 @@ int Engine::findSlot()
 void Engine::startVoice(Voice &v, int k, int ch, int note, float vel, float det, bool retrig)
 {
     v.kDg = -1.0f;
-    const int16_t *P = prog.p;
+    const float *P = prog.p;
     if (v.on && v.key != k && retrig && v.ae > 0.001f && v.ast != ES_IDLE && !monoMode()) {
         /* taken while it sounds: out in 3 ms, then this note */
         v.pend = true;
@@ -509,7 +509,7 @@ void Engine::releaseVoice(Voice &v)
 
 void Engine::monoUpdate(bool newKey)
 {
-    const int16_t *P = prog.p;
+    const float *P = prog.p;
     const int st = stackSize();
     if (nKeys == 0) {
         stopNote(K_MONO);
@@ -629,7 +629,7 @@ void Engine::stopTwice()
 /* ------------------------------------------------------------------- REC --- */
 void Engine::rec(bool on)
 {
-    const int16_t *P = prog.p;
+    const float *P = prog.p;
     if (P[P_ARP_ON] && !P[P_SEQ_ON]) {
         arpHold = on;                            /* the arpeggiator: hold */
         if (!on)
@@ -715,7 +715,7 @@ bool Engine::stepEdge(Stepper &s, int div, int swing, int gate, bool &gateOff)
 
 void Engine::clockChunk()
 {
-    const int16_t *P = prog.p;
+    const float *P = prog.p;
     const float dt = (float)CH / sr;
     bpmNow = hostSync && hostPlaying ? (float)hostBpm : (float)P[P_BPM];
     double adv = (double)(dt * bpmNow / 60.0f);
@@ -770,7 +770,7 @@ void Engine::arpRebuild()
 
 void Engine::arpStep()
 {
-    const int16_t *P = prog.p;
+    const float *P = prog.p;
     if (arpPlaying >= 0) {
         stopNote(K_ARP);
         arpPlaying = -1;
@@ -819,7 +819,7 @@ void Engine::arpStep()
 
 void Engine::seqStep()
 {
-    const int16_t *P = prog.p;
+    const float *P = prog.p;
     int n = std::max(1, (int)P[P_SEQ_STEPS]);
     /* the step from the song's position: the same place whatever program is playing */
     pStep = (int)(((seqS.idx % n) + n) % n);
@@ -845,7 +845,7 @@ void Engine::seqStep()
 /* --------------------------------------------------------------- the voice --- */
 void Engine::voiceChunk(Voice &v, int idx, int os)
 {
-    const int16_t *P = prog.p;
+    const float *P = prog.p;
     const float dt = (float)CH / sr, fos = sr * (float)os, ifos = 1.0f / fos;
     const float inst = (float)P[P_INSTAB] / 100.0f;
     const int st = stackSize();
@@ -1217,7 +1217,7 @@ void Engine::voiceChunk(Voice &v, int idx, int os)
 /* ------------------------------------------------------------------ render --- */
 void Engine::chunk()
 {
-    const int16_t *P = prog.p;
+    const float *P = prog.p;
     const float dt = (float)CH / sr;
     {
         const float in[3] = {bendG, mwV, atG}, kc = 1.0f - std::exp(-dt / 0.005f);
