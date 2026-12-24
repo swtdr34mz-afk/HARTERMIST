@@ -372,6 +372,7 @@ void Delay::alloc()
     ln[0].init((int)(sr * 2.1f));
     ln[1].init((int)(sr * 2.1f));
     rec.init((int)(sr * 2.1f));
+    ew.init((int)(sr * 0.012f));
     piece.assign((size_t)(sr * 0.8f), 0.0f);
 }
 void Delay::clearState()
@@ -379,7 +380,8 @@ void Delay::clearState()
     ln[0].clear();
     ln[1].clear();
     rec.clear();
-    lp[0] = lp[1] = 0.0f;
+    ew.clear();
+    lp[0] = lp[1] = ewLp = 0.0f;
     dmp[0] = dmp[1] = Damp();
     rpOn = false;
     rpWait = (int)(0.3f * sr);                  /* (the first piece after something has passed) */
@@ -437,16 +439,22 @@ void Delay::run(float xl, float xr, float &yl, float &yr)
         float fc = clampf(9000.0f - tS[0] * 6500.0f, 1800.0f, 9000.0f);
         float k = 1.0f - std::exp(-2.0f * PI * fc * isr);
         float y2[2];
+        /* (one clock for both sides: a right side at another time combs in mono) */
+        const float d = clampf(base * (1.0f + 0.02f * sP[3] * std::sin(2.0f * PI * ph)), 2.0f, (float)ln[0].size() - 8.0f);
         for (int c = 0; c < 2; c++) {
-            float m = std::sin(2.0f * PI * (ph + (c ? 0.25f : 0.0f)));
-            float d = clampf(base * (1.0f + 0.02f * sP[3] * m) * (c ? 1.012f : 1.0f), 2.0f, (float)ln[c].size() - 8.0f);
             float v = ln[c].rd(d);
             lp[c] += (v - lp[c]) * k;
             ln[c].push(softT(((c ? xr : xl) + lp[c] * sP[1] * 1.05f) * 0.9f) * 1.05f + 2e-6f * rndF(seed));
             y2[c] = lp[c];
         }
-        yl = y2[0];
-        yr = y2[1];
+        /* the width: the echoes' middle 9 ms late, without its lows, added left and taken off right - L + R stays
+         * exactly as without it, so nothing is lost in mono. Outside the loop: it doesn't add up */
+        ew.push(0.5f * (y2[0] + y2[1]));
+        const float mid = ew.rd(0.009f * sr);
+        ewLp += (mid - ewLp) * (1.0f - std::exp(-2.0f * PI * 700.0f * isr));
+        const float sd = 0.6f * (mid - ewLp);
+        yl = y2[0] + sd;
+        yr = y2[1] - sd;
         break;
     }
     case DL_PLAYGROUND: {
