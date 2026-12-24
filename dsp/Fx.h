@@ -158,8 +158,8 @@ class Mod : public FxPageBase
 
 class Delay : public FxPageBase
 {
-    Line ln[2], rec;
-    float tS[2] = {0.3f, 0.3f}, lp[2] = {}, ph = 0.0f;
+    Line ln[2], rec, ew;
+    float tS[2] = {0.3f, 0.3f}, lp[2] = {}, ph = 0.0f, ewLp = 0.0f;
     Damp dmp[2];
     /* the random repeater */
     std::vector<float> piece;
