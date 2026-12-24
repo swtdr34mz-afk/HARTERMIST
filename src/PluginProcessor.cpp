@@ -333,6 +333,7 @@ bool HartermistProcessor::isBusesLayoutSupported(const BusesLayout &layouts) con
 
 void HartermistProcessor::prepareToPlay(double sampleRate, int)
 {
+    glide.prepare(sampleRate, params);
     engine.prepare(sampleRate);
     Program cur = currentProgram();
     {
@@ -434,17 +435,21 @@ void HartermistProcessor::processBlock(juce::AudioBuffer<float> &buffer, juce::M
             pendingSet.store(true);                              /* busy: the next block */
         else {
             engine.setProgram(p);
-            for (int i = 0; i < NPARAM; i++)
+            for (int i = 0; i < NPARAM; i++) {
                 sent[i] = p.p[i];
+                glide.to(i, (float)p.p[i], true);      /* (a whole program: no gliding) */
+            }
         }
     }
     for (int i = 0; i < NPARAM; i++) {
         int v = value(i);
         if (v != sent[i]) {
-            engine.setParam(i, v);
+            if (!glide.to(i, (float)v))
+                engine.setParam(i, (float)v);
             sent[i] = (int16_t)v;
         }
     }
+    glide.settle([&](int i, float v) { engine.setParam(i, v); });
     bool mpe = apvts.getRawParameterValue("mpe")->load() > 0.5f || mpeAuto;
     int mpb = (int)std::lround(apvts.getRawParameterValue("mpe_pb")->load());
     if (mpe != sentMpe || mpb != sentMpePb) {
@@ -501,16 +506,20 @@ void HartermistProcessor::processBlock(juce::AudioBuffer<float> &buffer, juce::M
 
 
     int done = 0;
+    auto render = [&](int from, int len) {
+        glide.render(len, [&](int i, float v) { engine.setParam(i, v); },
+                     [&](int at, int k) { engine.render(L + from + at, R + from + at, k); });
+    };
     for (const auto meta : midi) {
         int at = juce::jlimit(0, n, meta.samplePosition);
         if (at > done) {
-            engine.render(L + done, R + done, at - done);
+            render(done, at - done);
             done = at;
         }
         handleMidi(meta.getMessage());
     }
     if (n > done)
-        engine.render(L + done, R + done, n - done);
+        render(done, n - done);
 
     for (int v = 0; v < NV; v++)
         voiceLevel[v].store(engine.voiceLevel(v), std::memory_order_relaxed);

@@ -36,6 +36,23 @@ namespace hm
 {
 constexpr int NV = 8, CH = 16, NKEYS = 32, MAXOS = 4;   /* (6 voices, as the Artemis, or 8) */
 
+/* the program as it sounds: a knob on its way (swtd::Glide) is between two steps. (Program's own p: whole numbers) */
+struct Live : Program {
+    float p[NPARAM];
+    Live &operator=(const Program &o)
+    {
+        static_cast<Program &>(*this) = o;
+        for (int i = 0; i < NPARAM; i++)
+            p[i] = o.p[i];
+        return *this;
+    }
+    void set(int i, float v)
+    {
+        p[i] = v;
+        Program::p[i] = (int16_t)(v < 0.0f ? v - 0.5f : v + 0.5f);
+    }
+};
+
 class Engine
 {
 public:
@@ -43,7 +60,7 @@ public:
     void prepare(double sampleRate);
     void setProgram(const Program &p);
     const Program &program() const { return prog; }
-    void setParam(int p, int v);
+    void setParam(int p, float v);
     void setMod(int src, int dst, int amt);
     void setQuality(int q) { quality = q ? 1 : 0; }
     void setVoices(int n);                       /* 6 or 8 */
@@ -120,7 +137,7 @@ private:
     };
     enum { ES_IDLE, ES_ATT, ES_DEC, ES_REL };
 
-    Program prog;
+    Live prog;
     Voice V[NV];
     swtd_vcm_card_t vcm[NV] = {};            /* VCM: each voice its own small, fixed character */
     float vcmAmt = -1.0f;

@@ -110,6 +110,7 @@ void fxSliderText(int page, int type, int slider, int v, bool synced, char *out,
 /* the value as the screen shows it */
 void paramText(int p, int v, char *out, int n, bool synced = false);   /* synced: LFO SYNC on BPM (the LFO rates show divisions) */
 inline float norm(int p, int v) { return (float)(v - PARAMS[p].lo) / (float)(PARAMS[p].hi - PARAMS[p].lo); }
+inline float norm(int p, float v) { return (v - (float)PARAMS[p].lo) / (float)(PARAMS[p].hi - PARAMS[p].lo); }   /* (a knob on its way) */
 
 /* the LFOs' rates (Hz) free: LFO 1 0.1 .. 25 Hz, LFO 2 0.05 .. 30 Hz */
 float lfo1Hz(float x);
