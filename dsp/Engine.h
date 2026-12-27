@@ -63,7 +63,8 @@ public:
     void setParam(int p, float v);
     void setMod(int src, int dst, int amt);
     void setQuality(int q) { quality = q ? 1 : 0; }
-    void setVoices(int n);                       /* 6 or 8 */
+    void setVoices(int n);                       /* 6 or 8 (less with a limit) */
+    void setVoiceLimit(int n) { vLimit = n < 1 ? 1 : n > NV ? NV : n; }   /* never more voices than this at once (NV: no limit); before setVoices */
     int voiceCount() const { return nVoices; }
     void setMpe(bool on, int pbRange) { mpe = on; mpePb = (float)pbRange; }
 
@@ -151,7 +152,7 @@ public:
     }
 private:
     FxChain fx;
-    int quality = 1, nVoices = 6;
+    int quality = 1, nVoices = 6, baseVoices = 6, vLimit = NV;
     float sr = 44100.0f;
     bool mpe = false;
     float mpePb = 48.0f;

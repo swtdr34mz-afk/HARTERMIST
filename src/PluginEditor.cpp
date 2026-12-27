@@ -1095,6 +1095,14 @@ void Panel::menu(juce::Rectangle<int> screen)
         bool eight = glob("voices")->getValue() > 0.5f;
         gl.addItem(220, "6 voices (classic)", true, !eight);
         gl.addItem(221, "8 voices", true, eight);
+        {   /* VOICE LIMIT: the instrument's (kept with the project), not a sound's */
+            PopupMenu vl;
+            const int cap = (int)std::lround(proc.apvts.getRawParameterValue("voice_limit")->load());
+            vl.addItem(230 + NV, "Off", true, cap >= NV);
+            for (int k = NV - 1; k >= 1; k--)
+                vl.addItem(230 + k, juce::String(k) + (k == 1 ? " voice" : " voices"), true, cap == k);
+            gl.addSubMenu("Voice limit (less CPU)", vl);
+        }
         gl.addSeparator();
         gl.addItem(200, "MIDI: Omni", true, !mpe);
         gl.addItem(201, "MIDI: MPE", true, mpe);
@@ -1148,6 +1156,12 @@ void Panel::menu(juce::Rectangle<int> screen)
         if (pick(1000, P_PLAY_MODE) || pick(2000, P_VCO1_TUNE) || pick(3000, P_DRIVE) || pick(4000, P_GLIDE_AUTO) ||
             pick(5000, P_LEVEL) || pick(6000, P_INSTAB) || pick(7000, P_AMP_VEL) || pick(8000, P_PB_RANGE))
             return;
+        if (r > 230 && r <= 230 + NV) {
+            auto *q = pr.apvts.getParameter("voice_limit");
+            setG("voice_limit", q->convertTo0to1((float)(r - 230)));
+            self->say("Voice limit " + (r - 230 >= NV ? juce::String("off") : juce::String(r - 230)));
+            return;
+        }
         switch (r) {
         case 10: pr.setValue(P_LEGATO, pr.value(P_LEGATO) ? 0 : 1); self->touch(P_LEGATO); break;
         case 11: pr.setValue(P_DLY_SYNC, pr.value(P_DLY_SYNC) ? 0 : 1); self->touch(P_DLY_SYNC); break;

@@ -55,7 +55,7 @@ xattr -cr ~/Library/Audio/Plug-Ins/VST3/HARTERMIST.vst3 ~/Library/Audio/Plug-Ins
 
 ## What it has
 
-- **6 voices** as the Artemis, or **8** (MENU → Global); PLAY MODE **POLY**, **TRI** (pairs: 3 or 4 notes), **DUO** (2 notes
+- **6 voices** as the Artemis, or **8** (MENU → Global), **VOICE LIMIT** (there too: never more than 1 .. 7 at once, less CPU); PLAY MODE **POLY**, **TRI** (pairs: 3 or 4 notes), **DUO** (2 notes
   of 3 or 4 voices), **UNISON** (all on one note), **MONO**; the stacked voices detuned by **DTN**; LEGATO, GLIDE on / AUTO (polyphonic glide).
 - Per voice: **two VCOs**, one **WAVE** morphing both from sawtooth through square to triangle, **PW** narrowing both (to
   silence, as the Artemis' PW does), **VCO 2** ±2 octaves in semitones, **DTN** raising it, hard **SYNC** of VCO 2 to

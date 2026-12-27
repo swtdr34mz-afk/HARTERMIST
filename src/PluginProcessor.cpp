@@ -40,6 +40,10 @@ juce::AudioProcessorValueTreeState::ParameterLayout HartermistProcessor::createL
     /* VCM (not part of a sound: the instrument's own voice cards, for every sound; 0 = off) */
     layout.add(std::make_unique<juce::AudioParameterFloat>(juce::ParameterID{ "vcm", 1 }, "VCM", juce::NormalisableRange<float>(0.0f, 100.0f, 1.0f), 0.0f,
                                                            juce::AudioParameterFloatAttributes().withLabel("%")));
+    /* VOICE LIMIT (not part of a sound: kept with the project; at the end of the list, so older projects and automation stay) */
+    layout.add(std::make_unique<juce::AudioParameterInt>(juce::ParameterID{ "voice_limit", 1 }, "Voice Limit", 1, NV, NV,
+                                                         juce::AudioParameterIntAttributes().withStringFromValueFunction(
+                                                             [](int v, int) { return v >= NV ? juce::String("Off") : juce::String(v); })));
     return layout;
 }
 
@@ -458,6 +462,7 @@ void HartermistProcessor::processBlock(juce::AudioBuffer<float> &buffer, juce::M
         sentMpePb = mpb;
     }
     engine.setQuality(apvts.getRawParameterValue("quality")->load() > 0.5f ? 1 : 0);
+    engine.setVoiceLimit((int)std::lround(apvts.getRawParameterValue("voice_limit")->load()));
     engine.setVoices(apvts.getRawParameterValue("voices")->load() > 0.5f ? 8 : 6);
 
     {

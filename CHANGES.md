@@ -7,6 +7,7 @@ raises the version, renames "## Unreleased" to it, builds the downloads into the
 Discord post follow.
 
 ## Unreleased
+- VOICE LIMIT, from 1 to all 8 voices, for a computer that is short of power: MENU, Global. Off as it comes, kept with your project and not with the sound. <!-- no-announce -->
 
 ## 2.8
 - Turning a knob or automating it is smooth now: levels, effects and modulation amounts no longer move in small steps <!-- no-announce -->

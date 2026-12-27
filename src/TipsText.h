@@ -55,4 +55,5 @@ static const swtd::TipText kTips[] = {
     { "SAVE", u8"Your sound as your own program." },
     { "CONTROL SEQ", u8"Arp or sequencer page." },
     { "SEQ", u8"Arp or sequencer page." },
+    { "VOICE LIMIT", u8"Never more voices than this at once: less CPU. Kept with your project, not with the sound." },
 };
