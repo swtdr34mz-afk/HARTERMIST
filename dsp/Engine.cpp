@@ -134,17 +134,27 @@ void Engine::setParam(int p, float v)
 void Engine::setVoices(int n)
 {
     n = n >= 8 ? 8 : 6;
+    if (n != baseVoices) {
+        baseVoices = nVoices = n;
+        allOff();
+        for (int i = n; i < NV; i++) {
+            V[i].on = false;
+            V[i].pend = false;
+            V[i].fst = V[i].ast = ES_IDLE;
+            V[i].fe = V[i].ae = 0.0f;
+            V[i].key = -1;
+        }
+    }
+    n = std::min(baseVoices, vLimit);
     if (n == nVoices)
         return;
-    nVoices = n;
-    allOff();
-    for (int i = n; i < NV; i++) {
-        V[i].on = false;
-        V[i].pend = false;
-        V[i].fst = V[i].ast = ES_IDLE;
-        V[i].fe = V[i].ae = 0.0f;
-        V[i].key = -1;
-    }
+    nVoices = n;                                 /* VOICE LIMIT: the voices above it are out on a short curve */
+    for (int i = std::max(n, stackSize()); i < NV; i++)
+        if (V[i].on || V[i].pend) {
+            V[i].pend = V[i].gate = V[i].sus = false;
+            if (V[i].kill >= 1.0f)
+                V[i].kill = 0.9999f;
+        }
 }
 
 void Engine::setMod(int src, int dst, int amt)
@@ -244,7 +254,7 @@ int Engine::stackSize() const
     /* TRI: pairs; DUO: two halves; UNISON: all of them (with 6 voices as the Artemis: 3 x 2, 2 x 3, 6) */
     switch ((int)prog.p[P_PLAY_MODE]) {
     case PM_TRI: return 2;
-    case PM_DUO: return nVoices / 2;
+    case PM_DUO: return std::max(1, nVoices / 2);
     case PM_UNISON: return nVoices;
     default: return 1;
     }
@@ -389,7 +399,7 @@ void Engine::stopNote(int k)
 int Engine::findSlot()
 {
     /* a free one (the longest silent), else the oldest let go, else the oldest */
-    const int st = stackSize(), n = nVoices / st;
+    const int st = stackSize(), n = std::max(1, nVoices / st);   /* (a key always sounds whole, whatever the limit) */
     int best = -1;
     uint32_t bestAge = 0xFFFFFFFFu;
     for (int pass = 0; pass < 3 && best < 0; pass++) {

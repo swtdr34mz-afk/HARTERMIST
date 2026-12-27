@@ -53,6 +53,7 @@ static const swtd::ManLine kManual[] = {
     { 'H', "Extras", "" },
     { 'R', "Mod matrix", "MENU → Mod Matrix → pick a source. Then just move knobs: a blue arc shows how much." },
     { 'R', "Section zoom", "Click a section's name: it fills the window. Esc goes back." },
+    { 'R', "VOICE LIMIT", "Slow computer? Never more voices than this at once, so less CPU. MENU, Global. Kept with your project, not with the sound." },
     { 'R', "Any size", "Drag the window's corner. The size is remembered." },
     { 'R', "PHONE", "Switch it on, scan the QR code (same Wi-Fi): your phone becomes a remote. Nothing to install. EDIT on the phone builds your own page." },
     { 'H', "Mouse tricks", "" },

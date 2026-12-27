@@ -601,6 +601,64 @@ int main()
         std::printf("  echoes: right %.2f ms late, correlation %.2f\n", late, c.corr);
         CHECK(std::fabs(late) < 0.05 && c.corr > 0.4 && c.corr < 0.97, "the echoes: %.2f ms apart, correlation %.2f", late, c.corr);
     }
+    {   /* VOICE LIMIT: turned down while they sound, the voices above it go; then never more than that, and never silence */
+        Engine e;
+        e.prepare(48000);
+        e.setVoices(8);
+        std::vector<float> l(512), r(512);
+        auto go = [&](float sec) {
+            double e2 = 0;
+            const int n = (int)(sec * 48000.0f / 512.0f);
+            for (int i = 0; i < n; i++) {
+                e.render(l.data(), r.data(), 512);
+                for (float x : l) e2 += std::isfinite(x) ? (double)x * x : 1e9;
+            }
+            return (float)std::sqrt(e2 / std::max(1, n * 512));
+        };
+        for (int k = 0; k < NV; k++) e.noteOn(0, 36 + k * 2, 0.8f);
+        go(0.3f);
+        const int all = e.voicesSounding();
+        (e.setVoiceLimit(3), e.setVoices(8));
+        go(4.0f);
+        const int few = e.voicesSounding();
+        std::printf("  voice limit: %d voices, 3 with the limit at 3: %d\n", all, few);
+        CHECK(all > 3 && few >= 1 && few <= 3, "voice limit 3 while NV keys sound");
+        for (int k = 0; k < NV; k++) e.noteOff(0, 36 + k * 2);
+        for (int cap = 1; cap <= 5; cap++) {
+            (e.setVoiceLimit(cap), e.setVoices(8));
+            for (int k = 0; k < 9; k++) {
+                e.noteOn(0, 40 + k * 3, 0.8f);
+                go(0.05f);
+                if (k & 1) e.noteOff(0, 40 + k * 3);
+            }
+            go(1.0f);
+            const int most = e.voicesSounding();
+            const float lvl = go(0.2f);
+            CHECK(most <= std::max(cap, 1), "voice limit: more voices than it allows");
+            CHECK(lvl > 0.0005f && lvl < 2.0f, "voice limit: no sound");
+            for (int k = 0; k < 9; k++) e.noteOff(0, 40 + k * 3);
+        }
+        go(3.0f);
+        (e.setVoiceLimit(NV), e.setVoices(8));
+        for (int k = 0; k < NV; k++) e.noteOn(0, 36 + k * 2, 0.8f);
+        go(0.3f);
+        CHECK(e.voicesSounding() == all, "voice limit off again: all the voices are back");
+        /* the stacks (TRI, DUO, UNISON): a key always sounds, whatever the limit */
+        for (int mode : {(int)PM_TRI, (int)PM_DUO, (int)PM_UNISON})
+            for (int cap = 1; cap <= 5; cap++) {
+                Engine x;
+                x.prepare(48000);
+                x.setParam(P_PLAY_MODE, (float)mode);
+                x.setVoiceLimit(cap), x.setVoices(8);
+                for (int k = 0; k < 4; k++) x.noteOn(0, 45 + 5 * k, 0.8f);
+                float pk = 0;
+                for (int i = 0; i < 60; i++) {
+                    x.render(l.data(), r.data(), 512);
+                    for (float s : l) pk = std::max(pk, std::isfinite(s) ? std::fabs(s) : 99.0f);
+                }
+                CHECK(pk > 0.005f && pk < 2.0f && x.voicesSounding() <= std::max(cap, mode == PM_TRI ? 2 : 1), "voice limit %d, play mode %d: %d voices, peak %.3f", cap, mode, x.voicesSounding(), pk);
+            }
+    }
     std::printf(fails ? "%d FAILED\n" : "all passed\n", fails);
     return fails;
 }
