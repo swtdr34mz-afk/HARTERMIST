@@ -303,6 +303,24 @@ static void testMpeAndMatrix()
     float f = freqOf(o.L, 24000, 48000, 48000.0f);
     CHECK(std::fabs(f / 523.25f - 1.0f) < 0.01f, "MPE bend: %.1f Hz, want 523.3", f);
 
+    /* a note-off on another channel than the note-on, a note begun on two channels: no note rings on; with MPE the same
+       key on two channels stays two notes */
+    for (int t = 0; t < 4; t++) {
+        Engine w;
+        w.prepare(48000.0);
+        w.setMpe(t >= 2, 48);
+        w.setProgram(p);
+        w.noteOn(t == 0 ? 5 : t == 3 ? 2 : 1, 60, 0.8f);
+        if (t == 1 || t == 3)
+            w.noteOn(t == 3 ? 3 : 2, 60, 0.8f);
+        Out h, r;
+        render(w, h, 24000);
+        w.noteOffAny(t == 3 ? 3 : t == 2 ? 7 : 1, 60);
+        render(w, r, 480000);
+        const float left = r.peak(r.L.size() - 4800, r.L.size());
+        CHECK(h.peak(12000, 24000) > 0.01f && (t == 3 ? left > 0.01f : left < 1e-3f), "note-off on another channel, case %d: %f", t, left);
+    }
+
     /* the matrix: the mod wheel opening the filter */
     Program q;
     programInit(q);

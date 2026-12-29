@@ -375,7 +375,7 @@ void HartermistProcessor::handleMidi(const juce::MidiMessage &m)
         engine.noteOn(ch, m.getNoteNumber(), m.getFloatVelocity());
         held++;
     } else if (m.isNoteOff()) {
-        engine.noteOff(ch, m.getNoteNumber());
+        engine.noteOffAny(ch, m.getNoteNumber());
         held = juce::jmax(0, held - 1);
     } else if (m.isPitchWheel())
         engine.bend(ch, (float)(m.getPitchWheelValue() - 8192) / 8192.0f);

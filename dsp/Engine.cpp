@@ -207,6 +207,20 @@ void Engine::noteOff(int ch, int note)
     keyCount[k] = 0;
     key(ch, note, 0.0f, false);
 }
+/* a host may end a note on another channel than it began (or begin it on two): without MPE the key ends wherever it is
+   held; with MPE the note-off's own channel comes first, another one only when that channel does not hold the key */
+void Engine::noteOffAny(int ch, int note)
+{
+    bool any = false;
+    if (!mpe || !keyCount[(ch & 15) * 128 + (note & 127)])
+        for (int c = 1; c <= 16 && !(mpe && any); c++)
+            if (keyCount[(c & 15) * 128 + (note & 127)]) {
+                noteOff(c, note);
+                any = true;
+            }
+    if (!any)
+        noteOff(ch, note);
+}
 
 void Engine::polyPressure(int ch, int note, float v)
 {
