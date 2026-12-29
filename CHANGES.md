@@ -7,6 +7,8 @@ raises the version, renames "## Unreleased" to it, builds the downloads into the
 Discord post follow.
 
 ## Unreleased
+
+## 3.0
 - Fix: a note no longer rings on forever when the DAW ends it on another MIDI channel than it began, or begins it on two
 
 ## 2.9
