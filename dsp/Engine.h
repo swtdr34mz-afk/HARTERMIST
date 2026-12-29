@@ -71,6 +71,7 @@ public:
     /* MIDI (channels 1..16) */
     void noteOn(int ch, int note, float vel);
     void noteOff(int ch, int note);
+    void noteOffAny(int ch, int note);           /* a host's note-off: finds the key, whatever its channel */
     void polyPressure(int ch, int note, float v);
     void chanPressure(int ch, float v);
     void bend(int ch, float v);                  /* -1..1 */
